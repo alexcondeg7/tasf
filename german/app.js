@@ -17,7 +17,8 @@
     step: 0, maxStep: 0,
     dateMode: 'flexible', anyTime: true, months: [], start: plus(30), end: plus(37), duration: 7, durationTouched: false,
     level: null, tripType: null, origin: 'MAD', budget: 1500, budgetSet: false, waves: [], waveQuery: '',
-    selected: null
+    selected: null,
+    fcDayIdx: null
   };
   let t = I18N[state.lang];
   const dname = d => P.displayName(d, state.lang);
@@ -314,41 +315,189 @@
   function sfLink(id) {
     return SF_LINKS[id] ? `<a class="fc-link" href="${esc(SF_LINKS[id])}" target="_blank" rel="noopener noreferrer">${t.fcSF}</a>` : '';
   }
-  /** Compact 7-day strip: bar = wave height range, s = swell period, arrow = wind. */
+  const WATER_TEMPS = window.TASF_WATER_TEMPS || {};
+  const WATER_GEAR = window.TASF_WATER_GEAR || (c => ({ key: c >= 23 ? 'warm' : c >= 19 ? 'mild' : c >= 13 ? 'cold' : 'very_cold', tempC: c }));
+  const DEST_VIDEOS = window.TASF_DEST_VIDEOS || {};
+
+  function activeMonthIdx() {
+    if (state.dateMode === 'fixed' && state.start) {
+      const m = new Date(state.start + 'T12:00:00').getMonth();
+      if (!isNaN(m)) return m;
+    }
+    if (state.dateMode === 'flexible' && !state.anyTime && state.months.length) return state.months[0];
+    return new Date().getMonth();
+  }
+
+  function waterTempInfo(id, fcDay) {
+    if (fcDay && fcDay.waterTempC != null) {
+      const g = WATER_GEAR(Math.round(fcDay.waterTempC));
+      return { tempC: Math.round(fcDay.waterTempC), key: g.key, live: true, monthIdx: new Date().getMonth() };
+    }
+    const arr = WATER_TEMPS[id];
+    const mIdx = activeMonthIdx();
+    const tempC = arr ? arr[mIdx] : 18;
+    const g = WATER_GEAR(tempC);
+    return { tempC, key: g.key, live: false, monthIdx: mIdx };
+  }
+
+  function waterGearSvg(key) {
+    if (key === 'warm') {
+      // Swimsuit / boardshorts
+      return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M9 11h22l2 18h-9l-4-9-4 9H7l2-18z" fill="#ff9f1c" stroke="#061c28" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M9 15h22" stroke="#061c28" stroke-width="1.8"/>
+        <path d="M18 11v5m4-5v5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (key === 'mild') {
+      // Shorty wetsuit (short sleeves, short legs)
+      return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M15 7h10l7 5-3 5-4-2v9l2 8h-6l-1-6-1 6h-6l2-8v-9l-4 2-3-5 7-5z" fill="#2a9d8f" stroke="#061c28" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M20 9v10" stroke="#ffe14a" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (key === 'cold') {
+      // Full wetsuit (long sleeves, long legs)
+      return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M15 6h10l9 7-3 4-5-3v10l2 12h-6l-2-10-2 10h-6l2-12V14l-5 3-3-4 9-7z" fill="#1d4e89" stroke="#061c28" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M20 8v12" stroke="#ffe14a" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    // Very cold: hooded wetsuit + booties + gloves
+    return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="7.5" r="4" fill="#0b2b3a" stroke="#061c28" stroke-width="1.8"/>
+      <path d="M15 11h10l9 6-3 4-5-3v8l2 10h-6l-2-9-2 9h-6l2-10v-8l-5 3-3-4 9-6z" fill="#0b2b3a" stroke="#061c28" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="6.5" cy="19.5" r="2.2" fill="#ffe14a" stroke="#061c28" stroke-width="1.3"/>
+      <circle cx="33.5" cy="19.5" r="2.2" fill="#ffe14a" stroke="#061c28" stroke-width="1.3"/>
+      <rect x="11" y="34" width="6" height="3.2" rx="1.4" fill="#ffe14a" stroke="#061c28" stroke-width="1.2"/>
+      <rect x="23" y="34" width="6" height="3.2" rx="1.4" fill="#ffe14a" stroke="#061c28" stroke-width="1.2"/>
+    </svg>`;
+  }
+
+  function waterTempBadge(id) {
+    const wt = waterTempInfo(id);
+    const g = (t.waterGear && t.waterGear[wt.key]) || { label: wt.key, gear: '' };
+    const srcNote = wt.live ? t.waterLive : t.waterAvg(t.monthsLong[wt.monthIdx]);
+    return `<div class="wt-card wt-${wt.key}">
+      <div class="wt-icon">${waterGearSvg(wt.key)}</div>
+      <div class="wt-body">
+        <div class="wt-top"><b>${wt.tempC}°C</b><span class="wt-tag">${esc(g.label)}</span></div>
+        <div class="wt-gear">${esc(g.gear)}</div>
+        <div class="wt-meta">${esc(srcNote)}</div>
+      </div>
+    </div>`;
+  }
+
+  function starBadgeSvg(rating) {
+    const r = Math.max(1, Math.min(5, Math.round(rating || 1)));
+    return `<span class="fc-star-badge r${r}" aria-label="${t.fcRating} ${r}/5">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M18 2.8l4.5 9.1 10.1 1.5-7.3 7.1 1.7 10.1L18 25.8 9 30.6l1.7-10.1-7.3-7.1 10.1-1.5L18 2.8z"/>
+      </svg>
+      <b>${r}</b>
+    </span>`;
+  }
+
+  function destVideoBlock(id, inPlanner) {
+    const v = DEST_VIDEOS[id];
+    if (!v) return '';
+    const cap = v.label[state.lang] || v.label.en;
+    const note = v.note[state.lang] || v.note.en;
+    return `<div class="dest-vid${inPlanner ? ' in-planner' : ''}">
+      <div class="dest-vid-frame">
+        <video autoplay muted loop playsinline webkit-playsinline preload="metadata" poster="${esc(v.poster)}">
+          <source src="${esc(v.src)}" type="video/mp4" />
+        </video>
+        <div class="dest-vid-overlay">
+          <span class="dest-vid-cap">${esc(cap)}</span>
+          <button type="button" class="dest-vid-btn" data-vtoggle aria-label="${esc(t.videoPlayPause)}" title="${esc(t.videoPlayPause)}">❚❚</button>
+        </div>
+      </div>
+      <div class="dest-vid-note">${esc(note)}</div>
+    </div>`;
+  }
+
+  function bindVideoToggles(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-vtoggle]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const vid = btn.closest('.dest-vid').querySelector('video');
+        if (!vid) return;
+        if (vid.paused) { vid.play().catch(() => {}); btn.textContent = '❚❚'; }
+        else { vid.pause(); btn.textContent = '▶'; }
+      };
+    });
+  }
+
+  function renderDayDetail(id, d, f) {
+    const dt = new Date(d.date + 'T12:00:00');
+    const rel = d.windRel ? t.fcRel[d.windRel] : '';
+    const wt = waterTempInfo(id, d);
+    const g = (t.waterGear && t.waterGear[wt.key]) || { label: '', gear: '' };
+    const wRange = d.waveMax != null ? (d.waveMin === d.waveMax ? `${d.waveMax} m` : `${d.waveMin}–${d.waveMax} m`) : '—';
+    const dayTitle = `${t.wdays[dt.getDay()]} ${dt.getDate()} ${t.months[dt.getMonth()]}`;
+    return `<div class="fc-detail r${d.rating}">
+      <div class="fc-detail-head">
+        <div><strong>${esc(dayTitle)}</strong> <span class="fc-detail-spot">· ${esc(f.spot)}</span></div>
+        <button type="button" class="link fc-detail-close" data-fc-close>${esc(t.fcDetailClose)} ×</button>
+      </div>
+      <div class="fc-detail-grid">
+        <div><span>${esc(t.fcWaveHeight)}</span><b>${wRange}</b></div>
+        <div><span>${esc(t.fcSwellInfo)}</span><b>${d.swellPeriod != null ? d.swellPeriod + ' s' : '—'} · ${compassT(d.swellDir)}</b></div>
+        <div><span>${esc(t.fcWindInfo)}</span><b>${d.windKmh != null ? d.windKmh + ' km/h' : '—'} ${compassT(d.windDir)}${rel ? ' (' + rel + ')' : ''}${d.gustKmh ? ' · ' + t.fcGust + ' ' + d.gustKmh : ''}</b></div>
+        <div><span>${esc(t.fcWaterInfo)}</span><b>${wt.tempC}°C · ${esc(g.gear)}</b></div>
+      </div>
+      <div class="fc-units">
+        <div class="fc-units-title">${esc(t.fcUnitsTitle)}</div>
+        <ul>${(t.fcUnits || []).map(([u, desc]) => `<li><b>${esc(u)}:</b> ${esc(desc)}</li>`).join('')}</ul>
+      </div>
+    </div>`;
+  }
+
+  /** Clean 5-day forecast strip: rating-coloured cards, star+number badge, clickable day details & units. */
   function forecastStrip(id, compact) {
-    const head = compact ? '' : `<div class="tt-sub">${t.fcTitle}</div>`;
+    const head = compact ? '' : `<div class="tt-sub fc-head-row"><span>${t.fcTitle}</span><span class="fc-tap-hint">${esc(t.fcTapHint)}</span></div>`;
     const f = spotForecast(id);
     if (!f) {
       const st = fcStatus();
       const why = st === 'missing' ? t.fcMissing : st === 'stale' ? t.fcStale : '';
       return `${head}<div class="fc fc-off${compact ? ' compact' : ''}" role="note"><b>${t.fcUnavailable}</b>${why ? `<span>${why}</span>` : ''}${compact ? '' : sfLink(id)}</div>`;
     }
-    const scale = Math.max(3, ...f.days.map(d => d.waveMax || 0));
-    const pct = v => Math.max(4, Math.round((v || 0) / scale * 100));
-    const cols = f.days.map(d => {
+    const days = f.days.slice(0, 5);
+    const scale = Math.max(3, ...days.map(d => d.waveMax || 0));
+    const pct = v => Math.max(12, Math.round((v || 0) / scale * 100));
+    const activeIdx = !compact && state.fcDayIdx != null && days[state.fcDayIdx] ? state.fcDayIdx : null;
+    const cols = days.map((d, idx) => {
       const dt = new Date(d.date + 'T12:00:00');
+      const r = Math.max(1, Math.min(5, Math.round(d.rating || 1)));
       const rel = d.windRel ? t.fcRel[d.windRel] : '';
-      const title = `${t.wdays[dt.getDay()]} ${dt.getDate()}: ${d.waveMin}–${d.waveMax} m · ${t.fcSwell} ${d.swellPeriod ?? '—'} s ${compassT(d.swellDir)} · ${t.fcWind} ${d.windKmh ?? '—'} km/h ${compassT(d.windDir)}${rel ? ' (' + rel + ')' : ''}${d.gustKmh ? `, ${t.fcGust} ${d.gustKmh}` : ''} · ${t.fcRating} ${d.rating}/5`;
-      return `<div class="fc-day" title="${esc(title)}">
+      const title = `${t.wdays[dt.getDay()]} ${dt.getDate()}: ${d.waveMin}–${d.waveMax} m · ${d.swellPeriod ?? '—'} s · ${d.windKmh ?? '—'} km/h ${compassT(d.windDir)}${rel ? ' (' + rel + ')' : ''} · ${r}/5`;
+      const tag = compact ? 'div' : 'button';
+      const extra = compact ? '' : ` type="button" data-fc-day="${idx}" aria-expanded="${activeIdx === idx}"`;
+      return `<${tag} class="fc-day r${r}${activeIdx === idx ? ' active' : ''}"${extra} title="${esc(title)}">
         <span class="fc-wd">${t.wdays[dt.getDay()]}<em>${dt.getDate()}</em></span>
+        ${starBadgeSvg(r)}
         <span class="fc-bar" aria-hidden="true"><i style="height:${pct(d.waveMax)}%"></i><b style="height:${pct(d.waveMin)}%"></b></span>
-        <span class="fc-h">${d.waveMax != null ? (d.waveMin === d.waveMax ? d.waveMax : `${d.waveMin}–${d.waveMax}`) : '—'}</span>
+        <span class="fc-h">${d.waveMax != null ? (d.waveMin === d.waveMax ? d.waveMax + 'm' : `${d.waveMin}–${d.waveMax}m`) : '—'}</span>
         <span class="fc-p">${d.swellPeriod != null ? d.swellPeriod + 's' : '—'}</span>
         <span class="fc-w ${d.windRel || ''}">${d.windDir != null ? `<i style="transform:rotate(${d.windDir}deg)">↓</i>` : ''}${d.windKmh ?? '—'}</span>
-        <span class="fc-r" aria-label="${t.fcRating} ${d.rating}/5">${[1, 2, 3, 4, 5].map(n => `<u class="${n <= d.rating ? 'on' : ''}"></u>`).join('')}</span>
-      </div>`;
+      </${tag}>`;
     }).join('');
-    const sw = f.days[0];
-    return `${head}<div class="fc${compact ? ' compact' : ''}">
-      <div class="fc-grid">${cols}</div>
-      ${compact ? '' : `<div class="fc-legend">${t.fcLegend}</div><div class="fc-meta">${esc(t.fcPoint(f.spot))} · ${t.fcSwell} ${compassT(sw.swellDir)}</div>`}
-      <div class="fc-foot"><span>${t.fcUpdated(fmtUpdated(f.updatedAt || FC.generatedAt))} · ${t.fcSource}</span>${compact ? '' : `<span>${t.fcNote}</span>`}${sfLink(id)}</div>
+    const detailHtml = activeIdx != null ? renderDayDetail(id, days[activeIdx], f) : '';
+    return `${head}<div class="fc fc5${compact ? ' compact' : ''}">
+      <div class="fc-grid fc-grid-5">${cols}</div>
+      ${detailHtml}
+      <div class="fc-foot"><span>${t.fcUpdated(fmtUpdated(f.updatedAt || FC.generatedAt))} · ${t.fcSource}</span>${sfLink(id)}</div>
     </div>`;
   }
+
   /** opts.pan: 'focus' = pan/zoom to it (default, e.g. from the results list),
    *  'ensure' = only pan if hidden under the card (map clicks), 'none' = re-render only. */
   function selectDest(id, opts = {}) {
     const pan = opts.pan || 'focus';
+    const switched = state.selected !== id;
+    if (switched) state.fcDayIdx = null;
     state.selected = id; hideTip();
     const d = DESTS.find(x => x.id === id), ev = evals.get(id);
     const prevScroll = !card.hidden && card.dataset.id === id ? (card.querySelector('.card-scroll') || {}).scrollTop || 0 : 0;
@@ -356,8 +505,10 @@
     card.innerHTML = `<button class="card-close" aria-label="Close">×</button>
       <div class="card-scroll">
       <div class="card-head"><div><h3>${esc(dname(d))}</h3><span class="muted">${esc(cname(d))}</span></div><span class="pill r${ev.rating}">${t.seasonLabel[ev.rating]}</span></div>
+      ${destVideoBlock(d.id, false)}
       <div class="tt-sub">${t.ttMonths}</div>${monthStrip(ev.season)}
       <p class="notes">${esc(d.notes[state.lang] || d.notes.en)}</p>
+      ${waterTempBadge(d.id)}
       ${forecastStrip(d.id, false)}
       <div class="kv"><span>${t.ttLevel}</span><b>${lvlRange(d)}</b></div>
       ${d.contest ? `<div class="kv"><span>${t.contestLabel}</span><b class="kv-small">${esc(d.contest[state.lang] || d.contest.en)}</b></div>` : ''}
@@ -368,16 +519,40 @@
       ${ev.blockers.length ? `<div class="blockers">${ev.blockers.map(b => `<span>⚠ ${reasonText(b)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="card-foot"><button class="btn primary full" data-plan="${d.id}">${t.planAI}</button></div>`;
-    const wasHidden = card.hidden;
     card.hidden = false; mapWrap.classList.add('card-open');
     card.querySelector('.card-scroll').scrollTop = prevScroll;
     card.querySelector('.card-close').onclick = closeCard;
     card.querySelector('[data-plan]').onclick = () => openPlan(d.id);
+    card.querySelectorAll('[data-fc-day]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const idx = +btn.dataset.fcDay;
+        state.fcDayIdx = state.fcDayIdx === idx ? null : idx;
+        selectDest(id, { pan: 'none' });
+      };
+    });
+    const fcClose = card.querySelector('[data-fc-close]');
+    if (fcClose) fcClose.onclick = () => { state.fcDayIdx = null; selectDest(id, { pan: 'none' }); };
+    bindVideoToggles(card);
+    // Sync Step 0 ("When can you go?") when the user picks a destination on the map
+    if (state.step === 0 && opts.syncDates !== false) {
+      body.innerHTML = renderDates();
+      bindStep();
+    }
     paint();
     if (pan === 'focus') focusDest(id, opts.z || Math.max(map.getZoom(), 7));
     else if (pan === 'ensure') ensureVisible(id);
   }
-  function closeCard() { if (!card.hidden) { card.hidden = true; mapWrap.classList.remove('card-open'); state.selected = null; paint(); } }
+  function closeCard() {
+    if (!card.hidden) {
+      card.hidden = true;
+      mapWrap.classList.remove('card-open');
+      state.selected = null;
+      state.fcDayIdx = null;
+      if (state.step === 0) { body.innerHTML = renderDates(); bindStep(); }
+      paint();
+    }
+  }
 
   /* ---------------- STEPS ---------------- */
   const body = $('#stepBody');
@@ -409,14 +584,24 @@
     $('#backBtn').textContent = t.back;
     paint();
     applyView();   // re-run declutter: ranked badges get more room on the results step
-    if (state.selected) selectDest(state.selected, { pan: 'none' });
+    if (state.selected) selectDest(state.selected, { pan: 'none', syncDates: false });
   }
   function update() { recompute(); paint(); if (state.selected) selectDest(state.selected, { pan: 'none' }); refreshNext(); }
   function refreshNext() { $('#nextBtn').disabled = (state.step === 1 && !state.level) || (state.step === 2 && !state.tripType); }
 
   function renderDates() {
     const durs = [3, 5, 7, 10, 14, 21];
-    return `<h2>${t.datesTitle}</h2><p class="lead">${t.datesLead}</p>
+    const selDest = state.selected ? DESTS.find(x => x.id === state.selected) : null;
+    const selHero = selDest ? `<div class="dates-dest-hero">
+      ${destVideoBlock(selDest.id, true)}
+      <div class="dates-dest-bar">
+        <span class="dates-dest-tag">${esc(dname(selDest))} · ${esc(cname(selDest))}</span>
+        <button type="button" class="link" id="clearFocusDest">${esc(t.destDatesClear)}</button>
+      </div>
+    </div>` : '';
+    const title = selDest ? t.destDatesTitle(dname(selDest)) : t.datesTitle;
+    const lead = selDest ? t.destDatesLead(cname(selDest)) : t.datesLead;
+    return `${selHero}<h2>${esc(title)}</h2><p class="lead">${esc(lead)}</p>
       <div class="seg" role="tablist">
         <button class="${state.dateMode === 'fixed' ? 'on' : ''}" data-mode="fixed">${t.fixed}</button>
         <button class="${state.dateMode === 'flexible' ? 'on' : ''}" data-mode="flexible">${t.flexible}</button>
@@ -510,6 +695,8 @@
   }
 
   function bindStep() {
+    const cfd = $('#clearFocusDest'); if (cfd) cfd.onclick = () => closeCard();
+    bindVideoToggles(body);
     body.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { state.dateMode = b.dataset.mode; renderAll(); });
     const ds = $('#dStart'), de = $('#dEnd');
     if (ds) ds.onchange = () => { state.start = ds.value; if (state.end < state.start) state.end = state.start; renderAll(); };

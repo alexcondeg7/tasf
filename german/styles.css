@@ -355,3 +355,110 @@ a.link { font-size: .82rem; }
 .home-link { font-size: .8rem; color: var(--ink2); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .home-link:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 600px) { .home-link { font-size: .74rem; } }
+
+/* ---- German's v2 redesign: 5-day rating-coloured forecast, stars, visual water temp, destination videos ---- */
+.dest-card { width: 368px; }
+.map-wrap.card-open .map-controls { right: calc(14px + 368px + 10px); }
+
+/* Destination video (spot panel + Step 0 "When can you go?") */
+.dest-vid { position: relative; }
+.dest-vid-frame { position: relative; overflow: hidden; }
+.dest-vid-unused-fix { display: none; }
+.dest-vid { position: relative; border-radius: 12px; overflow: hidden; margin: 10px 0 12px; background: #061c28; box-shadow: 0 6px 18px rgba(6,28,40,.14); }
+.dest-vid.in-planner { margin: 0 0 10px; }
+.dest-vid video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.dest-vid-overlay { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 20px 10px 8px; background: linear-gradient(0deg, rgba(6,28,40,.86) 0%, rgba(6,28,40,0) 100%); color: #fff; }
+.dest-vid-cap { font-size: .74rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.dest-vid-btn { flex: none; width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(6,28,40,.65); color: #fff; font-size: .62rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.dest-vid-btn:hover { background: rgba(6,28,40,.9); }
+.dest-vid-note { font-size: .66rem; color: #5b6970; background: #f6f8f9; padding: 4px 10px; border-top: 1px solid rgba(6,28,40,.08); }
+
+/* Step 0 focused destination banner */
+.dates-dest-hero { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.dates-dest-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dates-dest-tag { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #061c28; background: #ffe14a; padding: 3px 9px; border-radius: 999px; }
+
+/* Visual water temperature + surf gear badge */
+.wt-card { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 12px; margin: 10px 0 12px; border: 1.5px solid rgba(6,28,40,.1); background: #f7fafb; }
+.wt-card.wt-warm { background: #fff8eb; border-color: #f6c26b; }
+.wt-card.wt-mild { background: #eefaf7; border-color: #7cc9bc; }
+.wt-card.wt-cold { background: #eef5fc; border-color: #7baee0; }
+.wt-card.wt-very_cold { background: #eef1f7; border-color: #6b81a4; }
+.wt-icon { flex: none; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; background: #fff; border-radius: 10px; box-shadow: 0 2px 6px rgba(6,28,40,.08); }
+.wt-svg, .wg-svg { width: 34px; height: 34px; display: block; }
+.wt-body { min-width: 0; flex: 1; }
+.wt-top { display: flex; align-items: center; gap: 7px; }
+.wt-top b { font-size: 1rem; font-weight: 800; color: #061c28; }
+.wt-tag { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; background: rgba(6,28,40,.08); color: #061c28; }
+.wt-gear { font-size: .8rem; font-weight: 600; color: #16303d; margin-top: 2px; }
+.wt-meta { font-size: .68rem; color: #5b6970; margin-top: 1px; }
+
+/* 5-day rating-coloured surf forecast */
+.fc-head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fc-tap-hint { font-size: .67rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: #5b6970; }
+.fc.fc5 .fc-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.fc.fc5 .fc-day {
+  appearance: none; -webkit-appearance: none; font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px 7px; border-radius: 11px; border: 1.5px solid transparent; border-top-width: 4px;
+  background: #f5f7f8; color: #061c28; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+}
+.fc.fc5.compact .fc-day { cursor: default; padding: 6px 3px; }
+.fc.fc5:not(.compact) .fc-day:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(6,28,40,.1); }
+.fc.fc5 .fc-day.active { box-shadow: 0 0 0 2px #061c28; transform: translateY(-1px); }
+
+/* Rating colour coding (1..5) */
+.fc.fc5 .fc-day.r5 { background: #e8f7ee; border-color: #9ad8b2; border-top-color: #0b7a3b; }
+.fc.fc5 .fc-day.r4 { background: #eef9f1; border-color: #b4e2bf; border-top-color: #2ea043; }
+.fc.fc5 .fc-day.r3 { background: #fef8e4; border-color: #eed481; border-top-color: #c98a00; }
+.fc.fc5 .fc-day.r2 { background: #fff2e8; border-color: #f3c19b; border-top-color: #d96b27; }
+.fc.fc5 .fc-day.r1 { background: #f8eeee; border-color: #deb9b9; border-top-color: #a64949; }
+
+.fc.fc5 .fc-wd { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #243b47; text-align: center; line-height: 1.1; }
+.fc.fc5 .fc-wd em { display: block; font-style: normal; font-size: .78rem; font-weight: 800; color: #061c28; margin-top: 1px; }
+
+/* Golden star badge with bold number inside */
+.fc-star-badge { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 1px 0; }
+.fc-star-badge svg { width: 28px; height: 28px; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.14)); }
+.fc-star-badge.r5 svg path { fill: #f5b800; stroke: #0b7a3b; stroke-width: 1.8; }
+.fc-star-badge.r4 svg path { fill: #f7c927; stroke: #2ea043; stroke-width: 1.8; }
+.fc-star-badge.r3 svg path { fill: #f4b731; stroke: #b87b00; stroke-width: 1.8; }
+.fc-star-badge.r2 svg path { fill: #f0974c; stroke: #b85214; stroke-width: 1.8; }
+.fc-star-badge.r1 svg path { fill: #d98282; stroke: #8f3535; stroke-width: 1.8; }
+.fc-star-badge b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 2px; font-size: .74rem; font-weight: 900; color: #061c28; line-height: 1; }
+
+/* Coloured wave bar inside 5-day card */
+.fc.fc5 .fc-bar { width: 14px; height: 34px; border-radius: 999px; background: rgba(6,28,40,.09); position: relative; overflow: hidden; display: block; }
+.fc.fc5 .fc-bar i, .fc.fc5 .fc-bar b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 999px; }
+.fc.fc5 .fc-day.r5 .fc-bar i { background: rgba(11,122,59,.35); } .fc.fc5 .fc-day.r5 .fc-bar b { background: #0b7a3b; }
+.fc.fc5 .fc-day.r4 .fc-bar i { background: rgba(46,160,67,.35); } .fc.fc5 .fc-day.r4 .fc-bar b { background: #2ea043; }
+.fc.fc5 .fc-day.r3 .fc-bar i { background: rgba(201,138,0,.35); } .fc.fc5 .fc-day.r3 .fc-bar b { background: #c98a00; }
+.fc.fc5 .fc-day.r2 .fc-bar i { background: rgba(217,107,39,.35); } .fc.fc5 .fc-day.r2 .fc-bar b { background: #d96b27; }
+.fc.fc5 .fc-day.r1 .fc-bar i { background: rgba(166,73,73,.35); } .fc.fc5 .fc-day.r1 .fc-bar b { background: #a64949; }
+
+.fc.fc5 .fc-h { font-size: .72rem; font-weight: 800; color: #061c28; white-space: nowrap; }
+.fc.fc5 .fc-p { font-size: .68rem; font-weight: 600; color: #475a64; }
+.fc.fc5 .fc-w { font-size: .68rem; font-weight: 700; display: inline-flex; align-items: center; gap: 2px; color: #243b47; }
+.fc.fc5 .fc-w i { display: inline-block; font-style: normal; font-size: .72rem; }
+
+/* Clicked-day detail drawer + units explainer */
+.fc-detail { margin-top: 8px; padding: 10px 11px; border-radius: 11px; background: #fff; border: 1.5px solid #cbd5dc; box-shadow: 0 4px 14px rgba(6,28,40,.08); }
+.fc-detail.r5 { border-color: #0b7a3b; } .fc-detail.r4 { border-color: #2ea043; } .fc-detail.r3 { border-color: #c98a00; } .fc-detail.r2 { border-color: #d96b27; } .fc-detail.r1 { border-color: #a64949; }
+.fc-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: .82rem; }
+.fc-detail-spot { color: #5b6970; font-weight: 500; font-size: .74rem; }
+.fc-detail-close { font-size: .72rem; }
+.fc-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 9px; }
+.fc-detail-grid > div { background: #f6f8f9; padding: 6px 8px; border-radius: 8px; }
+.fc-detail-grid span { display: block; font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: #5b6970; }
+.fc-detail-grid b { display: block; font-size: .76rem; color: #061c28; margin-top: 2px; line-height: 1.25; }
+.fc-units { border-top: 1px dashed #d5dde3; padding-top: 8px; }
+.fc-units-title { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #061c28; margin-bottom: 5px; }
+.fc-units ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fc-units li { font-size: .7rem; line-height: 1.35; color: #364954; }
+.fc-units li b { color: #061c28; }
+
+.fc.fc5 .fc-foot { margin-top: 7px; font-size: .66rem; color: #5b6970; display: flex; flex-direction: column; gap: 3px; }
+@media (max-width: 900px) {
+  .dest-card { width: auto; }
+  .map-wrap.card-open .map-controls { right: 14px; }
+}

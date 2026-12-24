@@ -33,7 +33,20 @@
 
   <main>
     <section class="hero">
-      <div class="hero-bg" role="img" aria-label="Surfer riding a wave at sunset (AI-generated illustration)"></div>
+      <div class="hero-media">
+        <video class="hero-video" id="heroVideo" autoplay muted loop playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="metadata" poster="assets/video/hero-poster.jpg" aria-label="TAsF surf travel stories: from choosing a couple or crew trip on the app to surfing real waves">
+          <source src="assets/video/hero.mp4" type="video/mp4" />
+        </video>
+        <div class="hero-scrim" aria-hidden="true"></div>
+      </div>
+      <div class="hero-story" id="heroStory" aria-live="polite">
+        <span class="hero-story-badge" id="heroStoryBadge">COUPLE TRIP · A2</span>
+        <span class="hero-story-caption" id="heroStoryCaption">Choosing Surf &amp; Chill on the map…</span>
+        <div class="hero-story-dots" id="heroStoryDots" aria-hidden="true">
+          <i class="on"></i><i></i><i></i><i></i>
+        </div>
+        <button class="hero-video-toggle" id="heroVideoToggle" type="button" aria-label="Pause background video" title="Pause / Play">❚❚</button>
+      </div>
       <div class="hero-in wrap">
         <p class="eyebrow" data-i18n="heroEyebrow">Travel and surf</p>
         <h1 data-i18n="heroTitle">Surf the world</h1>

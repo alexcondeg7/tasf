@@ -125,11 +125,69 @@
     }).join('');
     $('#whyList').innerHTML = t.why.map((w, i) => `<div class="why-row"><span class="why-n">${esc(w[0])}</span><div><h3>${esc(w[1])}</h3><p>${esc(w[2])}</p></div></div>`).join('');
   }
-  document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { lang = b.dataset.lang; localStorage.setItem('tasf-lang', lang); render(); });
+  document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { lang = b.dataset.lang; localStorage.setItem('tasf-lang', lang); render(); syncHeroStory(); });
   $('#signup').addEventListener('submit', e => { e.preventDefault(); $('#email').value = ''; $('#signupNote').textContent = L[lang].signupDone; $('#signupNote').classList.add('done'); });
   const burger = $('#navBurger'), links = $('#navLinks');
   burger.onclick = () => { const o = !document.body.classList.contains('menu-open'); document.body.classList.toggle('menu-open', o); burger.setAttribute('aria-expanded', String(o)); };
   links.addEventListener('click', e => { if (e.target.closest('a')) { document.body.classList.remove('menu-open'); burger.setAttribute('aria-expanded', 'false'); } });
   const nav = $('.nav'); const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 40); window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  /* Hero video story chapter sync (localized EN/ES) */
+  const HERO_SCENES = {
+    en: [
+      { t: 0,    badge: 'COUPLE TRIP · A2',       caption: 'Choosing Surf & Chill together on the app…' },
+      { t: 5.1,  badge: 'SURF & CHILL · A2',      caption: 'Gentle waves, beach dinner & boutique stay' },
+      { t: 10.7, badge: 'THE CREW · D1 · 1 WEEK', caption: '5 friends on a call: “Shall we book it now?!”' },
+      { t: 15.8, badge: 'THE CREW · D1',          caption: 'Quality waves, good times & real trips' }
+    ],
+    es: [
+      { t: 0,    badge: 'VIAJE DE PAREJA · A2',     caption: 'Eligiendo Surf & Chill juntos en la web…' },
+      { t: 5.1,  badge: 'SURF & CHILL · A2',        caption: 'Aprendiendo a surfear, cena en la playa y relax' },
+      { t: 10.7, badge: 'THE CREW · D1 · 1 SEMANA', caption: '5 amigos en videollamada: “¿Lo cogemos ya?!”' },
+      { t: 15.8, badge: 'THE CREW · D1',            caption: 'Olas de calidad, risas y viajes de verdad' }
+    ]
+  };
+  const heroVideo = $('#heroVideo');
+  const storyBadge = $('#heroStoryBadge');
+  const storyCap = $('#heroStoryCaption');
+  const storyDots = $('#heroStoryDots');
+  const videoToggle = $('#heroVideoToggle');
+  function syncHeroStory() {
+    if (!heroVideo || !storyBadge || !storyCap) return;
+    const scenes = HERO_SCENES[lang] || HERO_SCENES.en;
+    const ct = heroVideo.currentTime || 0;
+    let idx = 0;
+    for (let i = 0; i < scenes.length; i++) { if (ct >= scenes[i].t) idx = i; }
+    storyBadge.textContent = scenes[idx].badge;
+    storyCap.textContent = scenes[idx].caption;
+    if (storyDots) {
+      storyDots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === idx));
+    }
+  }
+  if (heroVideo) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      heroVideo.removeAttribute('autoplay');
+      heroVideo.pause();
+      if (videoToggle) videoToggle.textContent = '▶';
+    }
+    heroVideo.addEventListener('timeupdate', syncHeroStory);
+    heroVideo.addEventListener('loadedmetadata', syncHeroStory);
+    if (videoToggle) {
+      videoToggle.onclick = () => {
+        if (heroVideo.paused) {
+          heroVideo.play().catch(() => {});
+          videoToggle.textContent = '❚❚';
+          videoToggle.setAttribute('aria-label', lang === 'es' ? 'Pausar vídeo' : 'Pause background video');
+        } else {
+          heroVideo.pause();
+          videoToggle.textContent = '▶';
+          videoToggle.setAttribute('aria-label', lang === 'es' ? 'Reproducir vídeo' : 'Play background video');
+        }
+      };
+    }
+    syncHeroStory();
+  }
+
   render();
+  syncHeroStory();
 })();
