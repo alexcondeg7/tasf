@@ -51,7 +51,7 @@
         <p class="eyebrow" data-i18n="heroEyebrow">Travel and surf</p>
         <h1 data-i18n="heroTitle">Surf the world</h1>
         <p class="hero-sub" data-i18n="heroSub">Surf trips organised in person by surfers, plus an AI planner that matches the waves to your dates, your level and your budget.</p>
-        <div class="hero-cta"><a class="btn-y lg" href="app/index.html" data-i18n="ctaPlan">Plan your trip</a><a class="btn-o lg" href="#how" data-i18n="ctaHow">How it works</a></div>
+        <div class="hero-cta"><a class="btn-y lg" href="app/index.html" data-i18n="ctaPlan">Plan your trip</a><button type="button" class="btn-o lg" id="openFilmBtn" data-i18n="ctaFilm">▶ Watch the 4-min film</button><a class="btn-o lg" href="#how" data-i18n="ctaHow">How it works</a></div>
       </div>
     </section>
 
@@ -153,6 +153,18 @@
   <script src="data.js"></script>
   <script src="i18n.js"></script>
   <script src="landing.js"></script>
+  <div class="film-modal" id="filmModal" hidden>
+    <div class="film-modal-box" role="dialog" aria-modal="true" aria-labelledby="filmModalTitle">
+      <div class="film-modal-head">
+        <span id="filmModalTitle" data-i18n="filmTitle">TAsF · Travel and Surf — Full Film (4 min 23 s)</span>
+        <button type="button" class="film-modal-close" id="closeFilmBtn" aria-label="Close">×</button>
+      </div>
+      <video id="fullFilmVideo" controls playsinline preload="none" poster="assets/video/hero-poster.jpg">
+        <source src="assets/video/hero-film.mp4" type="video/mp4" />
+      </video>
+      <p class="film-modal-credit" data-i18n="filmCredit">Real surf &amp; destination footage: Mixkit Free License · Personal opening scenes: AI-generated for TAsF.</p>
+    </div>
+  </div>
   <div class="german-version-badge">German&#39;s version</div>
 </body>
 </html>

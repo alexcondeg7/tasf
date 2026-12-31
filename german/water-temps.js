@@ -70,42 +70,42 @@
     return { key: 'very_cold', tempC };
   };
 
-  // Faithful destination videos (representative set of 5 varied regions; paths relative to german/app/)
+  // 2 example 45s REAL-footage destination videos for review (Mixkit Stock Video Free License)
   window.TASF_DEST_VIDEOS = {
-    japan: {
-      src: '../assets/video/dest-japan.mp4',
-      poster: '../assets/video/dest-japan.jpg',
-      mode: 'ai',
-      label: { en: 'Ichinomiya & Shonan · Chiba, Japan', es: 'Ichinomiya y Shonan · Chiba, Japón' },
-      note: { en: 'Based on real Ichinomiya sunrise footage', es: 'Basado en imagen real del amanecer en Ichinomiya' }
-    },
-    dakar_south: {
-      src: '../assets/video/dest-dakar_south.mp4',
-      poster: '../assets/video/dest-dakar_south.jpg',
-      mode: 'ai',
-      label: { en: 'Ouakam & Almadies volcanic reefs · Dakar', es: 'Arrecifes volcánicos de Ouakam y Almadies · Dakar' },
-      note: { en: 'Based on real Dakar coastline reef photo', es: 'Basado en fotografía real de la costa de Dakar' }
+    bali_bukit: {
+      src: '../assets/video/dest-bali_bukit.mp4',
+      poster: '../assets/video/dest-bali_bukit.jpg',
+      duration: '45s',
+      label: { en: 'Bali · Uluwatu cliffs, waves, culture & food (45s)', es: 'Bali · Acantilados de Uluwatu, olas, cultura y comida (45s)' },
+      credit: { en: 'Real footage: Mixkit Free License (Bali & Indian Ocean surf)', es: 'Metraje real: Mixkit Free License (Bali y surf en el Índico)' }
     },
     basque: {
       src: '../assets/video/dest-basque.mp4',
       poster: '../assets/video/dest-basque.jpg',
-      mode: 'photo-motion',
-      label: { en: 'Zarautz & Mundaka · Basque Country, Spain', es: 'Zarautz y Mundaka · País Vasco, España' },
-      note: { en: 'Real Zarautz bay photography (animated)', es: 'Fotografía real de la bahía de Zarautz (animada)' }
-    },
-    bali_bukit: {
-      src: '../assets/video/dest-bali_bukit.mp4',
-      poster: '../assets/video/dest-bali_bukit.jpg',
-      mode: 'photo-motion',
-      label: { en: 'Uluwatu cliffs & reef · Bali, Indonesia', es: 'Acantilados y arrecife de Uluwatu · Bali' },
-      note: { en: 'Real Uluwatu aerial photography (animated)', es: 'Fotografía aérea real de Uluwatu (animada)' }
-    },
-    iceland: {
-      src: '../assets/video/dest-iceland.mp4',
-      poster: '../assets/video/dest-iceland.jpg',
-      mode: 'ai',
-      label: { en: 'Reykjanes & South Coast · Iceland', es: 'Reykjanes y Costa Sur · Islandia' },
-      note: { en: 'Based on real Icelandic volcanic coast photo', es: 'Basado en fotografía real de la costa volcánica islandesa' }
+      duration: '45s',
+      label: { en: 'Basque Country · Atlantic waves, coast & pintxos (45s)', es: 'País Vasco · Olas atlánticas, costa y pintxos (45s)' },
+      credit: { en: 'Real footage: Mixkit Free License (Northern Spain & Atlantic surf)', es: 'Metraje real: Mixkit Free License (Norte de España y surf atlántico)' }
     }
+  };
+
+  // Real freely licensed photo/video backdrops for full-screen visual Matches
+  window.TASF_MATCH_MEDIA = function (d) {
+    if (window.TASF_DEST_VIDEOS[d.id]) {
+      const v = window.TASF_DEST_VIDEOS[d.id];
+      return { type: 'video', src: v.src, poster: v.poster, credit: v.credit };
+    }
+    const tags = d.tags || [];
+    const lat = Math.abs(d.lat || 0);
+    let img = '../assets/img/matches/sunset-bay.jpg';
+    if (d.id === 'nazare' || d.id === 'jaws' || d.id === 'norcal' || d.id === 'ireland') img = '../assets/img/matches/big-wave.jpg';
+    else if (lat < 18 && (tags.includes('boat') || tags.includes('bucket'))) img = '../assets/img/matches/tropical-reef.jpg';
+    else if (lat < 24) img = '../assets/img/matches/warm-beach.jpg';
+    else if (tags.includes('cold') || lat > 42) img = '../assets/img/matches/europe-coast.jpg';
+    else img = '../assets/img/matches/atlantic-point.jpg';
+    return {
+      type: 'image',
+      src: img,
+      credit: { en: 'Photo: Mixkit Free License', es: 'Foto: Mixkit Free License' }
+    };
   };
 })();

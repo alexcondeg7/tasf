@@ -194,3 +194,13 @@ h1, h2, h3, h4, .eyebrow, .btn-y, .btn-o, .btn-d, .num, .lv-code, .why-n, .trip-
 @media (prefers-reduced-motion: reduce) {
   .hero-video { animation: none; }
 }
+
+/* Full 4-min hero film theater modal */
+.film-modal { position: fixed; inset: 0; z-index: 90; background: rgba(6,28,40,.92); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.film-modal[hidden] { display: none; }
+.film-modal-box { width: min(1040px, 100%); background: #061c28; border: 1px solid rgba(255,255,255,.16); border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.film-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--white); border-bottom: 1px solid rgba(255,255,255,.1); font-family: var(--head); font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase; }
+.film-modal-close { width: 34px; height: 34px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font-size: 1.3rem; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.film-modal-close:hover { background: var(--yellow); color: var(--navy); border-color: var(--yellow); }
+.film-modal-box video { display: block; width: 100%; max-height: 75vh; background: #000; }
+.film-modal-credit { margin: 0; padding: 9px 16px; font-size: .72rem; color: rgba(255,255,255,.68); background: rgba(0,0,0,.25); }

@@ -462,3 +462,143 @@ a.link { font-size: .82rem; }
   .dest-card { width: auto; }
   .map-wrap.card-open .map-controls { right: 14px; }
 }
+
+/* ---- German's v3 upgrades: coastal relief map, seasonal water strip, grey/yellow/green/red forecast, clear level select, full-screen matches ---- */
+
+/* Point 3: Clean ocean & countries-only map + coastal relief outlines + zone labels */
+#map { background: #dce8ef !important; }
+.country-lbl { background: transparent !important; border: 0 !important; }
+.country-lbl span { display: inline-block; transform: translate(-50%, -50%); font-size: .64rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(35, 58, 72, 0.42); white-space: nowrap; pointer-events: none; user-select: none; }
+.coast-zone-line { cursor: pointer !important; transition: stroke-width .15s ease, opacity .15s ease; }
+.zlabel-wrap { background: transparent !important; border: 0 !important; }
+.zlabel {
+  appearance: none; -webkit-appearance: none;
+  transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px 3px 6px; border-radius: 999px;
+  border: 1.5px solid rgba(6,28,40,.22); background: rgba(255,255,255,.93);
+  color: #061c28; font: 700 .68rem/1.1 var(--font, Inter, sans-serif);
+  white-space: nowrap; cursor: pointer;
+  box-shadow: 0 2px 7px rgba(6,28,40,.16);
+  transition: transform .12s ease, background .12s ease, border-color .12s ease, opacity .15s ease;
+}
+.zlabel:hover { background: #fff; border-color: #061c28; transform: translate(-50%, -50%) scale(1.05); z-index: 999; }
+.zlabel .zdot { width: 8px; height: 8px; border-radius: 999px; flex: none; background: #9aa6b2; }
+.zlabel.r3 .zdot { background: #0b7a3b; }
+.zlabel.r2 .zdot { background: #43b659; }
+.zlabel.r1 .zdot { background: #eab308; }
+.zlabel.r0 .zdot { background: #9aa6b2; }
+.zlabel.selected { background: #061c28; color: #fff; border-color: #ffe14a; box-shadow: 0 0 0 2px #ffe14a, 0 6px 16px rgba(6,28,40,.35); }
+.zlabel.ranked { border-color: #061c28; border-width: 2px; }
+.zlabel .rank { font-size: .68rem; font-weight: 900; color: #0b7a3b; }
+.zlabel.selected .rank { color: #ffe14a; }
+.zlabel.zlabel-hidden { opacity: 0; pointer-events: none; }
+
+/* Point 4: Seasonal water temperature card with 12-month strip */
+.wt-card { flex-direction: column; align-items: stretch; gap: 9px; }
+.wt-row { display: flex; align-items: center; gap: 11px; }
+.wt-strip-wrap { border-top: 1px dashed rgba(6,28,40,.14); padding-top: 7px; }
+.wt-strip-lbl { font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #4a5c66; margin-bottom: 5px; }
+.wt-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+.wt-m { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3px 1px; border-radius: 6px; font-size: .6rem; line-height: 1.1; border: 1.5px solid transparent; opacity: .78; }
+.wt-m i { font-style: normal; font-weight: 700; }
+.wt-m em { font-style: normal; font-size: .56rem; font-weight: 600; margin-top: 1px; }
+.wt-m.wt-warm { background: #ffe5b4; color: #7a4200; }
+.wt-m.wt-mild { background: #c9efe6; color: #0d594e; }
+.wt-m.wt-cold { background: #cfe3f8; color: #123c69; }
+.wt-m.wt-very_cold { background: #cbd4e6; color: #0b2239; }
+.wt-m.on { opacity: 1; border-color: #061c28; box-shadow: 0 1px 4px rgba(6,28,40,.22); font-weight: 800; transform: translateY(-1px); }
+
+/* Point 5: New 5-day forecast colours: Grey (poor), Yellow (fair), Green (good), Red (too big/strong for level) */
+.fc.fc5 .fc-day.c-grey   { background: #eef1f4; border-color: #c2cbd3; border-top-color: #6b7785; }
+.fc.fc5 .fc-day.c-yellow { background: #fef9e3; border-color: #ecd16b; border-top-color: #d49b00; }
+.fc.fc5 .fc-day.c-green  { background: #e8f7ee; border-color: #8fd4a8; border-top-color: #0b7a3b; }
+.fc.fc5 .fc-day.c-red    { background: #fdecec; border-color: #ee9d9d; border-top-color: #c62828; }
+
+.fc-star-badge.c-grey svg path   { fill: #cfd7df; stroke: #5a6673; stroke-width: 1.8; }
+.fc-star-badge.c-yellow svg path { fill: #f7c927; stroke: #b88400; stroke-width: 1.8; }
+.fc-star-badge.c-green svg path  { fill: #34c769; stroke: #0b7a3b; stroke-width: 1.8; }
+.fc-star-badge.c-red svg path    { fill: #f25c5c; stroke: #991b1b; stroke-width: 1.8; }
+.fc-star-badge.c-red b { color: #fff; }
+
+.fc.fc5 .fc-day.c-grey .fc-bar i   { background: rgba(107,119,133,.32); } .fc.fc5 .fc-day.c-grey .fc-bar b   { background: #6b7785; }
+.fc.fc5 .fc-day.c-yellow .fc-bar i { background: rgba(212,155,0,.32); }   .fc.fc5 .fc-day.c-yellow .fc-bar b { background: #d49b00; }
+.fc.fc5 .fc-day.c-green .fc-bar i  { background: rgba(11,122,59,.32); }   .fc.fc5 .fc-day.c-green .fc-bar b  { background: #0b7a3b; }
+.fc.fc5 .fc-day.c-red .fc-bar i    { background: rgba(198,40,40,.32); }   .fc.fc5 .fc-day.c-red .fc-bar b    { background: #c62828; }
+
+.fc-detail.c-grey   { border-color: #6b7785; }
+.fc-detail.c-yellow { border-color: #d49b00; }
+.fc-detail.c-green  { border-color: #0b7a3b; }
+.fc-detail.c-red    { border-color: #c62828; }
+
+.fc-color-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 7px; font-size: .64rem; color: #4a5c66; }
+.fc-color-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.fc-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+.fc-dot.c-grey { background: #6b7785; }
+.fc-dot.c-yellow { background: #d49b00; }
+.fc-dot.c-green { background: #0b7a3b; }
+.fc-dot.c-red { background: #c62828; }
+
+/* Point 6: Unmistakable surf level selection (filled navy card + bright yellow ring + checkmark) */
+.opt.lvl { position: relative; transition: background .14s ease, border-color .14s ease, box-shadow .14s ease, transform .1s ease; }
+.opt.lvl .lvl-check { margin-left: auto; flex: none; width: 24px; height: 24px; border-radius: 999px; border: 1.5px solid #cbd5dc; display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; font-weight: 900; color: transparent; background: #fff; }
+.opt.lvl.on { background: #061c28 !important; color: #fff !important; border-color: #061c28 !important; box-shadow: 0 0 0 3px #ffe14a, 0 6px 16px rgba(6,28,40,.22) !important; transform: translateY(-1px); }
+.opt.lvl.on .lvl-code { background: #ffe14a !important; color: #061c28 !important; border-color: #ffe14a !important; box-shadow: none !important; }
+.opt.lvl.on .lvl-txt { color: #fff !important; font-weight: 600; }
+.opt.lvl.on .lvl-check { background: #ffe14a; border-color: #ffe14a; color: #061c28; }
+
+/* Point 8: Full-Screen Visual Matches showcase */
+.res-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.res-top-bar h2 { margin: 0; }
+.small-fs-btn { padding: 7px 12px; font-size: .78rem; }
+
+.matches-fs { position: fixed; inset: 56px 0 0 0; z-index: 65; background: #061c28; display: flex; flex-direction: column; overflow: hidden; }
+.matches-fs[hidden] { display: none; }
+.fs-topbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: rgba(6,28,40,.92); border-bottom: 1px solid rgba(255,255,255,.12); z-index: 5; }
+.fs-topbar-left { display: flex; gap: 8px; flex: none; }
+.fs-nav-btn { border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font: 600 .78rem/1 var(--font, Inter, sans-serif); padding: 8px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.fs-nav-btn:hover { background: rgba(255,255,255,.18); }
+.fs-pills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.fs-pills::-webkit-scrollbar { display: none; }
+.fs-pill { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: rgba(255,255,255,.85); font: 600 .76rem/1 var(--font, Inter, sans-serif); padding: 7px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.fs-pill b { color: #ffe14a; }
+.fs-pill.on { background: #ffe14a; color: #061c28; border-color: #ffe14a; }
+.fs-pill.on b { color: #061c28; }
+.fs-arrows { display: flex; gap: 6px; flex: none; }
+.fs-arrow { width: 34px; height: 34px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.1); color: #fff; font-size: 1rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.fs-arrow:hover:not(:disabled) { background: #ffe14a; color: #061c28; border-color: #ffe14a; }
+.fs-arrow:disabled { opacity: .32; cursor: default; }
+
+.fs-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.fs-track::-webkit-scrollbar { display: none; }
+.fs-slide { position: relative; flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; overflow-y: auto; display: flex; flex-direction: column; }
+.fs-bg-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.fs-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,28,40,.94) 0%, rgba(6,28,40,.68) 46%, rgba(6,28,40,.22) 100%), linear-gradient(90deg, rgba(6,28,40,.72) 0%, rgba(6,28,40,.18) 65%); pointer-events: none; }
+.fs-content { position: relative; z-index: 2; width: min(920px, 100%); margin: auto auto 0; padding: 28px 28px 34px; color: #fff; }
+.fs-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.fs-rank-pill { background: #ffe14a; color: #061c28; font-weight: 900; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; padding: 5px 12px; border-radius: 999px; }
+.fs-title { margin: 0; font-size: clamp(1.8rem, 4.2vw, 3.2rem); line-height: 1.02; font-weight: 800; color: #fff; }
+.fs-country { margin: 6px 0 14px; font-size: 1rem; color: rgba(255,255,255,.82); font-weight: 500; }
+.fs-reasons { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; }
+.fs-reasons li { background: rgba(255,255,255,.12); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.18); padding: 5px 11px; border-radius: 999px; font-size: .8rem; font-weight: 500; }
+.fs-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.fs-meta-box { background: rgba(6,28,40,.66); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 10px 12px; }
+.fs-meta-box span { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: rgba(255,255,255,.7); }
+.fs-meta-box b { display: block; font-size: .88rem; color: #fff; margin-top: 3px; }
+.fs-meta-wt { display: flex; align-items: center; gap: 9px; }
+.fs-wt-ico { flex: none; width: 34px; height: 34px; background: #fff; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.fs-wt-ico .wg-svg { width: 28px; height: 28px; }
+.fs-fc-wrap { max-width: 440px; margin-bottom: 16px; }
+.fs-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.fs-cta { background: #ffe14a !important; color: #061c28 !important; font-weight: 800; padding: 12px 22px; }
+.fs-ghost { border: 1.5px solid rgba(255,255,255,.45); background: rgba(6,28,40,.5); color: #fff; padding: 11px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+.fs-ghost:hover { background: rgba(255,255,255,.16); }
+.fs-credit { margin-top: 12px; font-size: .68rem; color: rgba(255,255,255,.65); }
+
+@media (max-width: 900px) {
+  .fs-topbar { padding: 8px 10px; gap: 8px; }
+  .fs-pills { display: none; }
+  .fs-content { padding: 18px 16px 26px; }
+  .fs-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fs-fc-wrap { max-width: none; }
+}

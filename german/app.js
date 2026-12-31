@@ -18,7 +18,9 @@
     dateMode: 'flexible', anyTime: true, months: [], start: plus(30), end: plus(37), duration: 7, durationTouched: false,
     level: null, tripType: null, origin: 'MAD', budget: 1500, budgetSet: false, waves: [], waveQuery: '',
     selected: null,
-    fcDayIdx: null
+    fcDayIdx: null,
+    fsOpen: true,
+    fsIndex: 0
   };
   let t = I18N[state.lang];
   const dname = d => P.displayName(d, state.lang);
@@ -53,154 +55,259 @@
    * world outline (vendor/land-50m.js) is drawn instead, so markers always have a background.
    * Destinations are season-coloured SVG markers inside Leaflet divIcons + a soft coloured zone
    * (L.circle, ~25 km) that becomes visible when you zoom in to regional level. */
+  const CFG = window.TASF_CONFIG || {};
   const mapWrap = $('.map-wrap');
-  const NS = 'http://www.w3.org/2000/svg';
-  const el = (name, attrs, parent) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
-  const WORLD = L.latLngBounds([-56, -168], [72, 192]);   // the 53 spots, centred on Europe/Africa
+  const WORLD = L.latLngBounds([-54, -165], [68, 185]);
   const map = L.map('map', {
     zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, wheelDebounceTime: 20,
-    minZoom: 1, maxZoom: 18, worldCopyJump: false, inertia: true,
+    minZoom: 1, maxZoom: 10, worldCopyJump: false, inertia: true,
     maxBounds: L.latLngBounds([-84, -100000], [86, 100000]), maxBoundsViscosity: 1
   });
-  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-  map.createPane('fallback').style.zIndex = 150;          // under the tiles (tilePane = 200)
-  const zonePane = map.createPane('zones'); zonePane.style.zIndex = 350; zonePane.style.pointerEvents = 'none';
-  const zoneRenderer = L.svg({ pane: 'zones', padding: 0.3 });
-  /* Base tiles. Default: OpenStreetMap standard tiles (tile.openstreetmap.org, free, attribution
-   * required, light use only per https://operations.osmfoundation.org/policies/tiles/), shown in
-   * greyscale via CSS (.tiles-osm) to keep the minimal black/white look. CARTO "Positron" raster
-   * tiles need a (free) API key since 25 Sep 2026: set window.TASF_CONFIG = { cartoKey: '…' }
-   * before app.js to use them instead. */
-  const CFG = window.TASF_CONFIG || {};
-  const tiles = CFG.cartoKey
-    ? L.tileLayer('https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png?key=' + encodeURIComponent(CFG.cartoKey), {
-        maxZoom: 20, keepBuffer: 2,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' }).addTo(map)
-    : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, keepBuffer: 2, className: 'tiles-osm',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
-  let tileOk = 0, tileErr = 0, fallback = null;
-  function useFallback() {
-    if (fallback) return;
-    const land = topojson.feature(window.LAND_TOPO, window.LAND_TOPO.objects.land);
-    fallback = L.geoJSON(land, { pane: 'fallback', interactive: false, renderer: L.canvas({ pane: 'fallback' }), style: { fillColor: '#dedbd3', fillOpacity: 1, color: '#cfccc4', weight: 0.6 } }).addTo(map);
-    mapWrap.classList.add('tiles-off'); $('#mapNote').hidden = false;
-  }
-  tiles.on('tileload', () => { tileOk++; if (fallback) { mapWrap.classList.remove('tiles-off'); $('#mapNote').hidden = true; } });
-  tiles.on('tileerror', () => { tileErr++; if (!tileOk && tileErr >= 4) useFallback(); });
-  if (navigator.onLine === false) useFallback();
-  setTimeout(() => { if (!tileOk) useFallback(); }, 8000);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> · Natural Earth / world-atlas');
 
-  let markers = {}, layers = {}, zones = {}, W = 0, H = 0;
-  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const SEASON_COL = [cssVar('--r0') || '#b9c3ca', cssVar('--r1') || '#f2c443', cssVar('--r2') || '#6cc36f', cssVar('--r3') || '#0b7a3b'];
-  /** on-screen scale of a marker: a bit smaller on narrow maps, slowly growing as you zoom in */
-  function markerScale() { const z = map.getZoom(); return Math.max(0.6, Math.min(1, W / 1000)) * Math.min(1.45, 1 + Math.max(0, z - map.getMinZoom()) * 0.06); }
-  function buildMarkers() {
-    DESTS.forEach(d => {
-      const m = L.marker([d.lat, d.lon], { icon: L.divIcon({ className: 'mk', iconSize: [0, 0], html: '' }), keyboard: false, interactive: false }).addTo(map);
-      const root = m.getElement();
-      const s = el('svg', { class: 'mk-svg', width: 1, height: 1, overflow: 'visible' }, root);
-      const line = el('line', { class: 'leader', x1: 0, y1: 0, x2: 0, y2: 0 }, s);
-      const anchor = el('circle', { class: 'anchor', r: 1.8 }, s);
-      const g = el('g', { class: 'marker', 'data-id': d.id, tabindex: 0, role: 'button', 'aria-label': `${d.name}, ${d.country}` }, s);
-      el('circle', { class: 'halo', r: 15 }, g);
-      el('circle', { class: 'ring', r: 11 }, g);
-      el('circle', { class: 'dot', r: 6 }, g);
-      el('text', { class: 'rank', y: 3.5 }, g).textContent = '';
-      g._line = line; g._anchor = anchor;
-      L.DomEvent.disableClickPropagation(g);
-      g.addEventListener('mouseenter', e => { if (state.selected !== d.id) showTip(d, e); });
-      g.addEventListener('mousemove', moveTip);
-      g.addEventListener('mouseleave', hideTip);
-      g.addEventListener('click', e => { e.stopPropagation(); selectDest(d.id, { pan: 'ensure' }); });
-      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDest(d.id, { pan: 'ensure' }); } });
-      markers[d.id] = g; layers[d.id] = m;
-      zones[d.id] = L.circle([d.lat, d.lon], { radius: 25000, renderer: zoneRenderer, pane: 'zones', interactive: false, stroke: false, fillColor: SEASON_COL[0], fillOpacity: 0.16 }).addTo(map);
+  const basePane = map.createPane('baseCountries'); basePane.style.zIndex = 200;
+  const countryLblPane = map.createPane('countryLabels'); countryLblPane.style.zIndex = 260; countryLblPane.style.pointerEvents = 'none';
+  const coastHaloPane = map.createPane('coastHalo'); coastHaloPane.style.zIndex = 340; coastHaloPane.style.pointerEvents = 'none';
+  const coastPane = map.createPane('coastZones'); coastPane.style.zIndex = 380;
+  const labelPane = map.createPane('zoneLabels'); labelPane.style.zIndex = 460;
+
+  // Clean countries-only vector base map (zero city/road clutter)
+  const baseRenderer = L.canvas({ pane: 'baseCountries', padding: 0.5 });
+  const countriesGeo = window.COUNTRIES_TOPO
+    ? topojson.feature(window.COUNTRIES_TOPO, window.COUNTRIES_TOPO.objects.countries)
+    : topojson.feature(window.LAND_TOPO, window.LAND_TOPO.objects.land);
+
+  // Render wrapped copies (-360, 0, +360) so panning across the date line stays seamless
+  function shiftRing(ring, dx) { return ring.map(pt => [pt[0] + dx, pt[1]]); }
+  function shiftGeo(fc, dx) {
+    if (!dx) return fc;
+    return {
+      type: 'FeatureCollection',
+      features: (fc.features || []).filter(f => f && f.geometry).map(f => ({
+        ...f,
+        geometry: f.geometry.type === 'Polygon'
+          ? { type: 'Polygon', coordinates: f.geometry.coordinates.map(r => shiftRing(r, dx)) }
+          : f.geometry.type === 'MultiPolygon'
+            ? { type: 'MultiPolygon', coordinates: f.geometry.coordinates.map(p => p.map(r => shiftRing(r, dx))) }
+            : f.geometry
+      }))
+    };
+  }
+  [-360, 0, 360].forEach(dx => {
+    L.geoJSON(shiftGeo(countriesGeo, dx), {
+      pane: 'baseCountries', interactive: false, renderer: baseRenderer,
+      style: { fillColor: '#f3f1ea', fillOpacity: 1, color: '#c4d1da', weight: 0.85 }
+    }).addTo(map);
+  });
+  let tileOk = 1, tileErr = 0, fallback = true;
+
+  // Subtle country labels (only countries, zero cities)
+  const COUNTRY_CENTERS = [
+    ['Spain', 40.3, -3.7], ['Portugal', 39.6, -8.0], ['France', 46.6, 2.3], ['United Kingdom', 54.0, -2.5],
+    ['Ireland', 53.3, -8.0], ['Iceland', 64.9, -18.8], ['Morocco', 31.8, -6.5], ['Senegal', 14.5, -14.5],
+    ['Namibia', -22.2, 17.5], ['South Africa', -29.5, 24.5], ['Mozambique', -18.5, 35.5], ['Indonesia', -2.5, 118.0],
+    ['Japan', 36.2, 138.3], ['Philippines', 12.5, 122.5], ['Sri Lanka', 7.8, 80.7], ['Australia', -25.0, 134.0],
+    ['New Zealand', -41.5, 173.0], ['USA', 39.5, -98.5], ['Mexico', 23.6, -102.5], ['Costa Rica', 9.9, -84.1],
+    ['Peru', -9.8, -75.0], ['Chile', -33.5, -70.6], ['Brazil', -14.2, -51.9]
+  ];
+  const countryMarkers = [];
+  function buildCountryLabels() {
+    countryMarkers.forEach(m => map.removeLayer(m));
+    countryMarkers.length = 0;
+    COUNTRY_CENTERS.forEach(([name, lat, lon]) => {
+      const label = (t.countries && t.countries[name]) || name;
+      const m = L.marker([lat, lon], {
+        pane: 'countryLabels', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'country-lbl', html: `<span>${esc(label)}</span>`, iconSize: null })
+      }).addTo(map);
+      countryMarkers.push(m);
     });
   }
-  /** Keep every marker on the world copy nearest the view centre (so panning across the
-   *  date line, or a Pacific-wide result set, still shows all markers). */
+
+  // Extract 50m coastline rings once from LAND_TOPO so each surf zone draws a real coastal relief outline
+  const LAND_RINGS = [];
+  if (window.LAND_TOPO) {
+    const landFc = topojson.feature(window.LAND_TOPO, window.LAND_TOPO.objects.land);
+    const pushGeom = g => {
+      if (!g) return;
+      if (g.type === 'Polygon') LAND_RINGS.push(g.coordinates[0]);
+      else if (g.type === 'MultiPolygon') g.coordinates.forEach(p => LAND_RINGS.push(p[0]));
+      else if (g.type === 'GeometryCollection') g.geometries.forEach(pushGeom);
+    };
+    (landFc.features || [landFc]).forEach(f => pushGeom(f.geometry || f));
+  }
+
+  function extractCoastSegments(lat, lon, radiusDeg) {
+    const cosLat = Math.max(0.25, Math.cos(lat * Math.PI / 180));
+    const segs = [];
+    for (let r = 0; r < LAND_RINGS.length; r++) {
+      const ring = LAND_RINGS[r];
+      let cur = [];
+      for (let i = 0; i < ring.length; i++) {
+        const pt = ring[i];
+        const dy = pt[1] - lat;
+        const dx = (pt[0] - lon) * cosLat;
+        if (dx * dx + dy * dy <= radiusDeg * radiusDeg) {
+          cur.push([pt[1], pt[0]]);
+        } else if (cur.length >= 2) {
+          segs.push(cur);
+          cur = [];
+        } else {
+          cur = [];
+        }
+      }
+      if (cur.length >= 2) segs.push(cur);
+    }
+    return segs;
+  }
+
+  function fallbackCoastArc(lat, lon, rDeg = 0.85) {
+    const pts = [];
+    const cosLat = Math.max(0.3, Math.cos(lat * Math.PI / 180));
+    for (let a = -70; a <= 70; a += 14) {
+      const rad = a * Math.PI / 180;
+      pts.push([lat + Math.sin(rad) * rDeg * 0.65, lon + Math.cos(rad) * (rDeg / cosLat) * 0.55]);
+    }
+    return [pts];
+  }
+
+  let markers = {}, layers = {}, zones = {}, halos = {}, zoneSegs = {}, W = 0, H = 0;
+  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const SEASON_COL = [cssVar('--r0') || '#9aa6b2', cssVar('--r1') || '#eab308', cssVar('--r2') || '#43b659', cssVar('--r3') || '#0b7a3b'];
+  const coastHaloRenderer = L.svg({ pane: 'coastHalo', padding: 0.4 });
+  const coastRenderer = L.svg({ pane: 'coastZones', padding: 0.4 });
+
+  function shortZoneLabel(d) {
+    const n = dname(d).replace(/\s*\([^)]*\)/g, '').trim();
+    const c = cname(d);
+    return n.toLowerCase().includes(c.toLowerCase()) ? n : `${n} (${c})`;
+  }
+
+  function buildMarkers() {
+    DESTS.forEach(d => {
+      let segs = extractCoastSegments(d.lat, d.lon, 1.35);
+      if (!segs.length) segs = extractCoastSegments(d.lat, d.lon, 2.3);
+      if (!segs.length) segs = fallbackCoastArc(d.lat, d.lon, 0.9);
+      zoneSegs[d.id] = segs;
+
+      const halo = L.polyline(segs, {
+        pane: 'coastHalo', renderer: coastHaloRenderer, interactive: false,
+        color: SEASON_COL[0], weight: 14, opacity: 0.34, lineCap: 'round', lineJoin: 'round'
+      }).addTo(map);
+      const line = L.polyline(segs, {
+        pane: 'coastZones', renderer: coastRenderer, interactive: true,
+        color: SEASON_COL[0], weight: 5.5, opacity: 0.96, lineCap: 'round', lineJoin: 'round',
+        className: 'coast-zone-line'
+      }).addTo(map);
+
+      line.on('mouseover', e => { if (state.selected !== d.id) showTip(d, e.originalEvent); });
+      line.on('mousemove', e => { if (state.selected !== d.id) moveTip(e.originalEvent); });
+      line.on('mouseout', hideTip);
+      line.on('click', e => { L.DomEvent.stopPropagation(e); selectDest(d.id, { pan: 'ensure' }); });
+
+      halos[d.id] = halo;
+      zones[d.id] = line;
+
+      // Zone label pill (replaces big dots; clickable & decluttered)
+      const m = L.marker([d.lat, d.lon], {
+        pane: 'zoneLabels',
+        icon: L.divIcon({
+          className: 'zlabel-wrap',
+          html: `<button type="button" class="zlabel marker" data-id="${d.id}" aria-label="${esc(d.name)}, ${esc(d.country)}"><i class="zdot"></i><span class="ztxt">${esc(shortZoneLabel(d))}</span><b class="rank"></b></button>`,
+          iconSize: null
+        })
+      }).addTo(map);
+      const btn = m.getElement().querySelector('.zlabel');
+      L.DomEvent.disableClickPropagation(btn);
+      btn.addEventListener('mouseenter', e => { if (state.selected !== d.id) showTip(d, e); });
+      btn.addEventListener('mousemove', moveTip);
+      btn.addEventListener('mouseleave', hideTip);
+      btn.addEventListener('click', e => { e.stopPropagation(); selectDest(d.id, { pan: 'ensure' }); });
+      markers[d.id] = btn;
+      layers[d.id] = m;
+    });
+  }
+
   function wrapMarkers(c = map.getCenter().lng) {
     let changed = false;
     DESTS.forEach(d => {
-      const lon = d.lon + 360 * Math.round((c - d.lon) / 360), m = layers[d.id];
+      const shift = 360 * Math.round((c - d.lon) / 360);
+      const lon = d.lon + shift, m = layers[d.id];
       if (!m || Math.abs(m.getLatLng().lng - lon) < 1e-9) return;
-      m.setLatLng([d.lat, lon]); zones[d.id].setLatLng([d.lat, lon]); changed = true;
+      m.setLatLng([d.lat, lon]);
+      const shiftedSegs = zoneSegs[d.id].map(seg => seg.map(([la, lo]) => [la, lo + shift]));
+      zones[d.id].setLatLngs(shiftedSegs);
+      halos[d.id].setLatLngs(shiftedSegs);
+      changed = true;
     });
     return changed;
+  }
+
+  const markerG = () => Object.keys(markers).length > 0;
+  function declutter() {
+    if (!markerG()) return;
+    const z = map.getZoom();
+    const rankedSet = new Set(state.step === 4 ? topMatches().map(r => r.d.id) : []);
+    // Priority order: selected > top-5 ranked > iconic/featured spots > higher season rating
+    const priority = new Set(['canaries', 'basque', 'bali_bukit', 'japan', 'dakar_south', 'peniche', 'morocco', 'northshore', 'goldcoast', 'costarica', 'iceland', 'jbay', 'peru', 'brazil', 'norcal', 'mentawai', 'maldives_male']);
+    const list = DESTS.map(d => {
+      const e = evals.get(d.id) || { rating: 0 };
+      const pt = map.latLngToContainerPoint(layers[d.id].getLatLng());
+      const prio = (state.selected === d.id ? 1000 : 0) + (rankedSet.has(d.id) ? 500 : 0) + (priority.has(d.id) ? 100 : 0) + e.rating * 10;
+      return { d, pt, prio, el: markers[d.id] };
+    }).sort((a, b) => b.prio - a.prio);
+
+    const placed = [];
+    const padX = z >= 5 ? 6 : 12, padY = z >= 5 ? 4 : 8;
+    list.forEach(item => {
+      const el = item.el;
+      if (!el) return;
+      const inView = item.pt.x > -40 && item.pt.x < W + 40 && item.pt.y > -20 && item.pt.y < H + 20;
+      if (!inView) { el.classList.add('zlabel-hidden'); return; }
+      const estW = Math.min(185, Math.max(76, (el.querySelector('.ztxt')?.textContent.length || 12) * 6.3 + 22));
+      const estH = 22;
+      const box = { x0: item.pt.x - estW / 2 - padX, y0: item.pt.y - estH / 2 - padY, x1: item.pt.x + estW / 2 + padX, y1: item.pt.y + estH / 2 + padY };
+      const collides = placed.some(b => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1));
+      if (!collides || state.selected === item.d.id || rankedSet.has(item.d.id)) {
+        el.classList.remove('zlabel-hidden');
+        placed.push(box);
+      } else {
+        el.classList.add('zlabel-hidden');
+      }
+    });
+    // Adjust coastal stroke thickness gently with zoom
+    const wCore = Math.max(4.5, Math.min(8.5, 4.5 + (z - 2) * 0.7));
+    const wHalo = wCore * 2.5;
+    DESTS.forEach(d => {
+      if (!zones[d.id]) return;
+      const isSel = state.selected === d.id;
+      zones[d.id].setStyle({ weight: isSel ? wCore + 2.5 : wCore });
+      halos[d.id].setStyle({ weight: isSel ? wHalo + 6 : wHalo });
+    });
   }
   function applyView() {
     if (!markerG()) return;
     declutter();
-    const z = map.getZoom();
-    zonePane.style.display = z >= 4.5 ? '' : 'none';
-    mapWrap.classList.toggle('zoomed', z > map.getMinZoom() + 0.3);
+    mapWrap.classList.toggle('zoomed', map.getZoom() > map.getMinZoom() + 0.3);
   }
-  const markerG = () => Object.keys(markers).length > 0;
-  /* Markers that would overlap on screen at the current zoom (e.g. sub-destinations of one
-   * region like Algarve west/south, Oahu north/south, Bali/G-Land) are nudged apart just
-   * enough to stay separately clickable (a small pairwise relaxation in screen pixels), and a
-   * thin leader line + dot marks each moved marker's true position. Because it works in
-   * screen pixels, the offsets shrink to zero as you zoom in. */
-  function declutter() {
-    const s = markerScale();
-    const ids = Object.keys(markers);
-    const ringPx = 11 * s;                       // on-screen radius of a marker's ring
-    const minD = Math.max(16, ringPx * 2.1);     // minimum centre-to-centre distance (px)
-    // Results view: the numbered top-5 badges are bigger and must each stay readable and clickable,
-    // so two ranked badges keep a larger gap ("spiderfy"), and an unranked marker always yields to a ranked one.
-    const rankedSet = new Set(state.step === 5 ? topMatches().map(r => r.d.id) : []);
-    const minR = Math.max(24, ringPx * 2.7);
-    const minMix = Math.max(19, ringPx * 2.3);
-    const pts = ids.map((id, n) => { const pt = map.latLngToLayerPoint(layers[id].getLatLng()); return { id, n, g: markers[id], sx: pt.x, sy: pt.y, x: pt.x, y: pt.y, rk: rankedSet.has(id) }; });
-    for (let it = 0; it < 80; it++) {
-      let moved = false;
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-        const p = pts[i], q = pts[j];
-        const need = p.rk && q.rk ? minR : (p.rk || q.rk) ? minMix : minD;
-        let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
-        if (d >= need * 0.999) continue;
-        if (d < 0.01) { const a = (i * 2.399963) % (2 * Math.PI); dx = Math.cos(a); dy = Math.sin(a); d = 1; } // identical: golden-angle split
-        const push = (need - d) + 0.1, ux = dx / d, uy = dy / d;
-        const wp = p.rk === q.rk ? 0.5 : p.rk ? 0 : 1, wq = 1 - wp;   // the unranked one moves
-        p.x -= ux * push * wp; p.y -= uy * push * wp; q.x += ux * push * wq; q.y += uy * push * wq; moved = true;
-      }
-      // weak pull back towards the true position keeps displacements minimal
-      pts.forEach(p => { p.x += (p.sx - p.x) * 0.04; p.y += (p.sy - p.y) * 0.04; });
-      if (!moved && it > 2) break;
-    }
-    pts.forEach(p => {
-      const dx = p.x - p.sx, dy = p.y - p.sy, off = Math.hypot(dx, dy) > 3;
-      p.g.setAttribute('transform', `translate(${dx.toFixed(1)},${dy.toFixed(1)}) scale(${s.toFixed(3)})`);
-      p.g._line.setAttribute('x2', off ? dx.toFixed(1) : 0); p.g._line.setAttribute('y2', off ? dy.toFixed(1) : 0);
-      p.g._line.style.display = p.g._anchor.style.display = off ? '' : 'none';
-    });
-  }
-  /* Visible part of the map, in map pixels, i.e. not under the destination card
-   * (desktop: card on the right; mobile: card at the bottom). */
   function visibleRect() {
     const r = { x0: 0, y0: 0, x1: W, y1: H };
     if (card && !card.hidden) {
       const mb = mapWrap.getBoundingClientRect(), cb = card.getBoundingClientRect();
-      if (cb.left - mb.left > W * 0.35) r.x1 = cb.left - mb.left - 8;   // card on the right
-      else r.y1 = cb.top - mb.top - 8;                                  // card at the bottom
+      if (cb.left - mb.left > W * 0.35) r.x1 = cb.left - mb.left - 8;
+      else r.y1 = cb.top - mb.top - 8;
     }
     return r;
   }
-  /** map centre that puts `ll` in the middle of the visible (uncovered) part of the map at zoom z */
   function centerFor(ll, z) {
     const v = visibleRect(), off = L.point((v.x0 + v.x1) / 2 - W / 2, (v.y0 + v.y1) / 2 - H / 2);
     return map.unproject(map.project(ll, z).subtract(off), z);
   }
-  function focusDest(id, z = 8) {
+  function focusDest(id, z = 6) {
     const m = layers[id]; if (!m) return;
     z = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), z));
-    map.flyTo(centerFor(m.getLatLng(), z), z, { duration: 0.8 });
+    map.flyTo(centerFor(m.getLatLng(), z), z, { duration: 0.75 });
   }
-  /** Fit the map to all top-5 results, with padding for the hint, zoom controls and legend.
-   *  Uses the shortest longitude span, so a set across the Pacific (Fiji, Tahiti, Hawaii,
-   *  Indonesia) is framed across the date line instead of showing the whole world. */
   function fitResults(animate = true) {
     const ds = topMatches().map(r => r.d).filter(d => layers[d.id]);
     if (!ds.length) return;
@@ -214,10 +321,9 @@
     wrapMarkers(b.getCenter().lng);
     const mobile = window.innerWidth <= 900;
     const pad = mobile ? { l: 34, r: 52, t: 34, b: 44 } : { l: 60, r: 70, t: 64, b: 60 };
-    map.fitBounds(b, { paddingTopLeft: [pad.l, pad.t], paddingBottomRight: [pad.r, pad.b], maxZoom: 6, animate, duration: 0.6 });
+    map.fitBounds(b, { paddingTopLeft: [pad.l, pad.t], paddingBottomRight: [pad.r, pad.b], maxZoom: 5.5, animate, duration: 0.6 });
     applyView();
   }
-  /** Map click: only pan if the selected marker would end up under the card. */
   function ensureVisible(id) {
     const m = layers[id]; if (!m) return;
     const v = visibleRect(), p = map.latLngToContainerPoint(m.getLatLng());
@@ -227,10 +333,10 @@
   function resetView(animate = true) { wrapMarkers(WORLD.getCenter().lng); map.fitBounds(WORLD, { animate }); }
   function updateSize() {
     const sz = map.getSize(); W = sz.x; H = sz.y;
-    map.setMinZoom(Math.max(0, Math.floor((map.getBoundsZoom(WORLD) - 0.25) * 4) / 4));
+    map.setMinZoom(Math.max(1, Math.floor((map.getBoundsZoom(WORLD) - 0.25) * 4) / 4));
   }
   map.on('zoomend', applyView);
-  map.on('moveend', () => { if (wrapMarkers()) applyView(); });
+  map.on('moveend', () => { if (wrapMarkers()) applyView(); else declutter(); });
   map.on('movestart zoomstart', hideTip);
   map.on('click', () => closeCard());
   $('#zoomIn').onclick = () => map.zoomIn(1);
@@ -245,21 +351,25 @@
   }
   function paint() {
     if (!markerG()) return;
-    const showRanks = state.step === 5;
+    const showRanks = state.step === 4;
     const top = topMatches().map(r => r.d.id);
-    const hasWaves = state.waves.length > 0;
     DESTS.forEach(d => {
-      const g = markers[d.id], e = evals.get(d.id); if (!g || !e) return;
-      g.setAttribute('aria-label', `${dname(d)}, ${cname(d)}`);
-      g.setAttribute('class', `marker r${e.rating}` + (hasWaves && e.waveHits.length ? ' wave-hit' : '') + (hasWaves && !e.waveHits.length ? ' dim' : '') + (state.selected === d.id ? ' selected' : '') + (showRanks && top.includes(d.id) ? ' ranked' : ''));
-      const tx = g.querySelector('.rank'); const ri = top.indexOf(d.id);
-      tx.textContent = showRanks && ri >= 0 ? String(ri + 1) : '';
+      const btn = markers[d.id], e = evals.get(d.id); if (!btn || !e) return;
+      const ri = top.indexOf(d.id);
+      const isSel = state.selected === d.id;
+      const lbl = shortZoneLabel(d);
+      btn.setAttribute('aria-label', `${dname(d)}, ${cname(d)}`);
+      btn.querySelector('.ztxt').textContent = lbl;
+      btn.className = `zlabel marker r${e.rating}${isSel ? ' selected' : ''}${showRanks && ri >= 0 ? ' ranked' : ''}${btn.classList.contains('zlabel-hidden') ? ' zlabel-hidden' : ''}`;
+      const rk = btn.querySelector('.rank');
+      rk.textContent = showRanks && ri >= 0 ? `#${ri + 1}` : '';
+      layers[d.id].setZIndexOffset(isSel ? 220000 : showRanks && ri >= 0 ? 200000 - ri * 1000 : e.rating * 100);
+      const col = SEASON_COL[e.rating];
+      zones[d.id].setStyle({ color: isSel ? '#061c28' : col, opacity: isSel ? 1 : 0.96 });
+      halos[d.id].setStyle({ color: isSel ? '#ffe14a' : col, opacity: isSel ? 0.65 : (e.rating >= 2 ? 0.36 : 0.22) });
+      if (isSel) { halos[d.id].bringToFront(); zones[d.id].bringToFront(); }
     });
-    // bring the top ones (and the selected one) to the front, colour the soft zones
-    DESTS.forEach(d => { const e = evals.get(d.id), ri = top.indexOf(d.id); if (!layers[d.id] || !e) return;
-      layers[d.id].setZIndexOffset(showRanks && ri >= 0 ? 200000 - ri * 1000 : state.selected === d.id ? 150000 : 0);
-      zones[d.id].setStyle({ fillColor: SEASON_COL[e.rating], fillOpacity: e.rating ? 0.2 : 0.1 }); });
-    $('#legendWaves').hidden = !hasWaves;
+    const lw = $('#legendWaves'); if (lw) lw.hidden = true;
     const n = ranking.filter(r => r.e.rating >= 2).length;
     const noDatesYet = state.step === 0 && state.dateMode === 'flexible' && state.anyTime;
     $('#matchCount').textContent = noDatesYet ? t.destCount(DESTS.length) : t.matches(n);
@@ -319,30 +429,33 @@
   const WATER_GEAR = window.TASF_WATER_GEAR || (c => ({ key: c >= 23 ? 'warm' : c >= 19 ? 'mild' : c >= 13 ? 'cold' : 'very_cold', tempC: c }));
   const DEST_VIDEOS = window.TASF_DEST_VIDEOS || {};
 
-  function activeMonthIdx() {
-    if (state.dateMode === 'fixed' && state.start) {
-      const m = new Date(state.start + 'T12:00:00').getMonth();
-      if (!isNaN(m)) return m;
+  function selectedMonthIndices() {
+    if (state.dateMode === 'fixed' && state.start && state.end) {
+      const s = new Date(state.start + 'T12:00:00'), e = new Date(state.end + 'T12:00:00');
+      const set = new Set();
+      if (!isNaN(s) && !isNaN(e) && e >= s) {
+        for (let d = new Date(s); d <= e && set.size < 12; d.setDate(d.getDate() + 1)) set.add(d.getMonth());
+        return [...set];
+      }
     }
-    if (state.dateMode === 'flexible' && !state.anyTime && state.months.length) return state.months[0];
-    return new Date().getMonth();
+    if (state.dateMode === 'flexible' && !state.anyTime && state.months.length) return [...state.months].sort((a, b) => a - b);
+    return [new Date().getMonth()];
   }
 
   function waterTempInfo(id, fcDay) {
     if (fcDay && fcDay.waterTempC != null) {
       const g = WATER_GEAR(Math.round(fcDay.waterTempC));
-      return { tempC: Math.round(fcDay.waterTempC), key: g.key, live: true, monthIdx: new Date().getMonth() };
+      return { tempC: Math.round(fcDay.waterTempC), key: g.key, live: true, months: [new Date().getMonth()], all: WATER_TEMPS[id] || null };
     }
     const arr = WATER_TEMPS[id];
-    const mIdx = activeMonthIdx();
-    const tempC = arr ? arr[mIdx] : 18;
-    const g = WATER_GEAR(tempC);
-    return { tempC, key: g.key, live: false, monthIdx: mIdx };
+    const ms = selectedMonthIndices();
+    const avg = arr ? Math.round(ms.reduce((a, m) => a + arr[m], 0) / ms.length) : 18;
+    const g = WATER_GEAR(avg);
+    return { tempC: avg, key: g.key, live: false, months: ms, all: arr || null };
   }
 
   function waterGearSvg(key) {
     if (key === 'warm') {
-      // Swimsuit / boardshorts
       return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
         <path d="M9 11h22l2 18h-9l-4-9-4 9H7l2-18z" fill="#ff9f1c" stroke="#061c28" stroke-width="2" stroke-linejoin="round"/>
         <path d="M9 15h22" stroke="#061c28" stroke-width="1.8"/>
@@ -350,20 +463,17 @@
       </svg>`;
     }
     if (key === 'mild') {
-      // Shorty wetsuit (short sleeves, short legs)
       return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
         <path d="M15 7h10l7 5-3 5-4-2v9l2 8h-6l-1-6-1 6h-6l2-8v-9l-4 2-3-5 7-5z" fill="#2a9d8f" stroke="#061c28" stroke-width="2" stroke-linejoin="round"/>
         <path d="M20 9v10" stroke="#ffe14a" stroke-width="2" stroke-linecap="round"/>
       </svg>`;
     }
     if (key === 'cold') {
-      // Full wetsuit (long sleeves, long legs)
       return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
         <path d="M15 6h10l9 7-3 4-5-3v10l2 12h-6l-2-10-2 10h-6l2-12V14l-5 3-3-4 9-7z" fill="#1d4e89" stroke="#061c28" stroke-width="2" stroke-linejoin="round"/>
         <path d="M20 8v12" stroke="#ffe14a" stroke-width="2" stroke-linecap="round"/>
       </svg>`;
     }
-    // Very cold: hooded wetsuit + booties + gloves
     return `<svg class="wg-svg" viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="20" cy="7.5" r="4" fill="#0b2b3a" stroke="#061c28" stroke-width="1.8"/>
       <path d="M15 11h10l9 6-3 4-5-3v8l2 10h-6l-2-9-2 9h-6l2-10v-8l-5 3-3-4 9-6z" fill="#0b2b3a" stroke="#061c28" stroke-width="1.8" stroke-linejoin="round"/>
@@ -377,20 +487,48 @@
   function waterTempBadge(id) {
     const wt = waterTempInfo(id);
     const g = (t.waterGear && t.waterGear[wt.key]) || { label: wt.key, gear: '' };
-    const srcNote = wt.live ? t.waterLive : t.waterAvg(t.monthsLong[wt.monthIdx]);
+    const monthLabel = wt.months.length === 1
+      ? t.monthsLong[wt.months[0]]
+      : wt.months.map(m => t.months[m]).join(', ');
+    const srcNote = wt.live ? t.waterLive : t.waterAvg(monthLabel);
+    const strip = wt.all ? `<div class="wt-strip-wrap">
+      <div class="wt-strip-lbl">${esc(t.waterMonthsTitle || 'Water temp by month')}</div>
+      <div class="wt-strip">${wt.all.map((c, i) => {
+        const tier = WATER_GEAR(c).key;
+        const on = wt.months.includes(i);
+        return `<span class="wt-m wt-${tier}${on ? ' on' : ''}" title="${esc(t.monthsLong[i])}: ${c}°C"><i>${t.months[i][0]}</i><em>${c}°</em></span>`;
+      }).join('')}</div>
+    </div>` : '';
     return `<div class="wt-card wt-${wt.key}">
-      <div class="wt-icon">${waterGearSvg(wt.key)}</div>
-      <div class="wt-body">
-        <div class="wt-top"><b>${wt.tempC}°C</b><span class="wt-tag">${esc(g.label)}</span></div>
-        <div class="wt-gear">${esc(g.gear)}</div>
-        <div class="wt-meta">${esc(srcNote)}</div>
+      <div class="wt-row">
+        <div class="wt-icon">${waterGearSvg(wt.key)}</div>
+        <div class="wt-body">
+          <div class="wt-top"><b>${wt.tempC}°C</b><span class="wt-tag">${esc(g.label)}</span></div>
+          <div class="wt-gear">${esc(g.gear)}</div>
+          <div class="wt-meta">${esc(srcNote)}</div>
+        </div>
       </div>
+      ${strip}
     </div>`;
   }
 
-  function starBadgeSvg(rating) {
+  // 4-colour condition mapping: grey (poor/flat), yellow (fair/small), green (good), red (too big/strong for level)
+  function dayCondColor(d) {
+    const L = state.level || 4; // default B2 if user hasn't picked level yet
+    const wMax = d.waveMax || 0;
+    const wind = d.windKmh || 0;
+    const gust = d.gustKmh || 0;
+    const tooHeavy = (L <= 2 && wMax >= 2.0) || (L <= 4 && wMax >= 3.0) || (wMax >= 4.2) || (wind >= 42) || (gust >= 58);
+    if (tooHeavy) return 'red';
+    const r = Math.max(1, Math.min(5, Math.round(d.rating || 1)));
+    if (r <= 1) return 'grey';
+    if (r <= 3) return 'yellow';
+    return 'green';
+  }
+
+  function starBadgeSvg(rating, cond) {
     const r = Math.max(1, Math.min(5, Math.round(rating || 1)));
-    return `<span class="fc-star-badge r${r}" aria-label="${t.fcRating} ${r}/5">
+    return `<span class="fc-star-badge c-${cond}" aria-label="${t.fcRating} ${r}/5">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <path d="M18 2.8l4.5 9.1 10.1 1.5-7.3 7.1 1.7 10.1L18 25.8 9 30.6l1.7-10.1-7.3-7.1 10.1-1.5L18 2.8z"/>
       </svg>
@@ -402,7 +540,7 @@
     const v = DEST_VIDEOS[id];
     if (!v) return '';
     const cap = v.label[state.lang] || v.label.en;
-    const note = v.note[state.lang] || v.note.en;
+    const credit = (v.credit && (v.credit[state.lang] || v.credit.en)) || '';
     return `<div class="dest-vid${inPlanner ? ' in-planner' : ''}">
       <div class="dest-vid-frame">
         <video autoplay muted loop playsinline webkit-playsinline preload="metadata" poster="${esc(v.poster)}">
@@ -413,7 +551,7 @@
           <button type="button" class="dest-vid-btn" data-vtoggle aria-label="${esc(t.videoPlayPause)}" title="${esc(t.videoPlayPause)}">❚❚</button>
         </div>
       </div>
-      <div class="dest-vid-note">${esc(note)}</div>
+      ${credit ? `<div class="dest-vid-note">${esc(credit)}</div>` : ''}
     </div>`;
   }
 
@@ -437,7 +575,8 @@
     const g = (t.waterGear && t.waterGear[wt.key]) || { label: '', gear: '' };
     const wRange = d.waveMax != null ? (d.waveMin === d.waveMax ? `${d.waveMax} m` : `${d.waveMin}–${d.waveMax} m`) : '—';
     const dayTitle = `${t.wdays[dt.getDay()]} ${dt.getDate()} ${t.months[dt.getMonth()]}`;
-    return `<div class="fc-detail r${d.rating}">
+    const cond = dayCondColor(d);
+    return `<div class="fc-detail c-${cond}">
       <div class="fc-detail-head">
         <div><strong>${esc(dayTitle)}</strong> <span class="fc-detail-spot">· ${esc(f.spot)}</span></div>
         <button type="button" class="link fc-detail-close" data-fc-close>${esc(t.fcDetailClose)} ×</button>
@@ -455,8 +594,7 @@
     </div>`;
   }
 
-  /** Clean 5-day forecast strip: rating-coloured cards, star+number badge, clickable day details & units. */
-  function forecastStrip(id, compact) {
+    function forecastStrip(id, compact) {
     const head = compact ? '' : `<div class="tt-sub fc-head-row"><span>${t.fcTitle}</span><span class="fc-tap-hint">${esc(t.fcTapHint)}</span></div>`;
     const f = spotForecast(id);
     if (!f) {
@@ -471,13 +609,14 @@
     const cols = days.map((d, idx) => {
       const dt = new Date(d.date + 'T12:00:00');
       const r = Math.max(1, Math.min(5, Math.round(d.rating || 1)));
+      const cond = dayCondColor(d);
       const rel = d.windRel ? t.fcRel[d.windRel] : '';
       const title = `${t.wdays[dt.getDay()]} ${dt.getDate()}: ${d.waveMin}–${d.waveMax} m · ${d.swellPeriod ?? '—'} s · ${d.windKmh ?? '—'} km/h ${compassT(d.windDir)}${rel ? ' (' + rel + ')' : ''} · ${r}/5`;
       const tag = compact ? 'div' : 'button';
       const extra = compact ? '' : ` type="button" data-fc-day="${idx}" aria-expanded="${activeIdx === idx}"`;
-      return `<${tag} class="fc-day r${r}${activeIdx === idx ? ' active' : ''}"${extra} title="${esc(title)}">
+      return `<${tag} class="fc-day c-${cond}${activeIdx === idx ? ' active' : ''}"${extra} title="${esc(title)}">
         <span class="fc-wd">${t.wdays[dt.getDay()]}<em>${dt.getDate()}</em></span>
-        ${starBadgeSvg(r)}
+        ${starBadgeSvg(r, cond)}
         <span class="fc-bar" aria-hidden="true"><i style="height:${pct(d.waveMax)}%"></i><b style="height:${pct(d.waveMin)}%"></b></span>
         <span class="fc-h">${d.waveMax != null ? (d.waveMin === d.waveMax ? d.waveMax + 'm' : `${d.waveMin}–${d.waveMax}m`) : '—'}</span>
         <span class="fc-p">${d.swellPeriod != null ? d.swellPeriod + 's' : '—'}</span>
@@ -485,14 +624,18 @@
       </${tag}>`;
     }).join('');
     const detailHtml = activeIdx != null ? renderDayDetail(id, days[activeIdx], f) : '';
+    const colorLegend = !compact && t.fcColorsLegend
+      ? `<div class="fc-color-legend">${t.fcColorsLegend.map(([c, lbl]) => `<span><i class="fc-dot c-${c}"></i>${esc(lbl)}</span>`).join('')}</div>`
+      : '';
     return `${head}<div class="fc fc5${compact ? ' compact' : ''}">
       <div class="fc-grid fc-grid-5">${cols}</div>
+      ${colorLegend}
       ${detailHtml}
-      <div class="fc-foot"><span>${t.fcUpdated(fmtUpdated(f.updatedAt || FC.generatedAt))} · ${t.fcSource}</span>${sfLink(id)}</div>
+      ${compact ? '' : `<div class="fc-foot"><span>${t.fcUpdated(fmtUpdated(f.updatedAt || FC.generatedAt))} · ${t.fcSource}</span>${sfLink(id)}</div>`}
     </div>`;
   }
 
-  /** opts.pan: 'focus' = pan/zoom to it (default, e.g. from the results list),
+    /** opts.pan: 'focus' = pan/zoom to it (default, e.g. from the results list),
    *  'ensure' = only pan if hidden under the card (map clicks), 'none' = re-render only. */
   function selectDest(id, opts = {}) {
     const pan = opts.pan || 'focus';
@@ -556,35 +699,36 @@
 
   /* ---------------- STEPS ---------------- */
   const body = $('#stepBody');
-  const STEP_RENDER = [renderDates, renderLevel, renderTrip, renderBudget, renderWaves, renderResults];
+  const STEP_RENDER = [renderDates, renderLevel, renderTrip, renderBudget, renderResults];
 
   function renderStepper() {
     $('#stepper').innerHTML = t.steps.map((s, i) => `<button class="st ${i === state.step ? 'cur' : ''} ${i <= state.maxStep ? 'ok' : ''}" data-step="${i}" ${i > state.maxStep ? 'disabled' : ''}><span class="n">${i + 1}</span><span class="l">${s}</span></button>`).join('<span class="bar"></span>');
     $('#stepper').querySelectorAll('[data-step]').forEach(b => b.onclick = () => go(+b.dataset.step));
   }
   function go(i) {
-    state.step = Math.max(0, Math.min(5, i));
+    state.step = Math.max(0, Math.min(4, i));
     state.maxStep = Math.max(state.maxStep, state.step);
     if (state.step >= 3) state.budgetSet = true;
     renderAll();
     body.scrollTop = 0;
-    if (state.step === 5) setTimeout(() => fitResults(true), 120);
+    if (state.step === 4) { state.fsOpen = true; state.fsIndex = 0; setTimeout(() => fitResults(true), 120); }
   }
   function renderAll() {
     recompute();
     renderStepper();
-    document.body.classList.toggle('on-results', state.step === 5);
+    document.body.classList.toggle('on-results', state.step === 4);
     body.classList.remove('enter'); void body.offsetWidth; body.classList.add('enter');
     body.innerHTML = STEP_RENDER[state.step]();
     bindStep();
     $('#backBtn').style.visibility = state.step === 0 ? 'hidden' : 'visible';
     const nb = $('#nextBtn');
-    nb.textContent = state.step === 4 ? t.seeResults : state.step === 5 ? t.restart : t.next;
+    nb.textContent = state.step === 3 ? t.seeResults : state.step === 4 ? t.restart : t.next;
     nb.disabled = (state.step === 1 && !state.level) || (state.step === 2 && !state.tripType);
     $('#backBtn').textContent = t.back;
     paint();
     applyView();   // re-run declutter: ranked badges get more room on the results step
     if (state.selected) selectDest(state.selected, { pan: 'none', syncDates: false });
+    renderFullscreenMatches();
   }
   function update() { recompute(); paint(); if (state.selected) selectDest(state.selected, { pan: 'none' }); refreshNext(); }
   function refreshNext() { $('#nextBtn').disabled = (state.step === 1 && !state.level) || (state.step === 2 && !state.tripType); }
@@ -624,7 +768,7 @@
   function renderLevel() {
     const codes = P.LEVEL_CODES;
     return `<h2>${t.levelTitle}</h2><p class="lead">${t.levelLead}</p>
-      <div class="cards levels8" role="radiogroup" aria-label="${esc(t.levelTitle)}">${t.levels.map((l, i) => `<button class="opt lvl ${state.level === i + 1 ? 'on' : ''}" data-level="${i + 1}" role="radio" aria-checked="${state.level === i + 1}"><span class="lvl-code g${codes[i][0]}">${codes[i]}</span><span class="lvl-txt">${esc(l)}</span></button>`).join('')}</div>`;
+      <div class="cards levels8" role="radiogroup" aria-label="${esc(t.levelTitle)}">${t.levels.map((l, i) => `<button class="opt lvl ${state.level === i + 1 ? 'on' : ''}" data-level="${i + 1}" role="radio" aria-checked="${state.level === i + 1}"><span class="lvl-code g${codes[i][0]}">${codes[i]}</span><span class="lvl-txt">${esc(l)}</span><span class="lvl-check" aria-hidden="true">${state.level === i + 1 ? '✓' : ''}</span></button>`).join('')}</div>`;
   }
   function renderTrip() {
     const icons = { once: '🌍', weekend: '⚡', boys: '🍻', chill: '🌅', camp: '🏄' };
@@ -672,7 +816,7 @@
     if (!top.length) return `<h2>${t.resultsTitle}</h2><p class="lead">${t.noResults}</p>`;
     const L = state.level;
     const fcUsed = top.some(r => r.e.forecast);
-    return `<h2>${t.resultsTitle}</h2><p class="lead">${t.resultsLead}</p>
+    return `<div class="res-top-bar"><h2>${t.resultsTitle}</h2><button type="button" class="btn primary small-fs-btn" id="reopenFsBtn">${esc(t.fsFullscreen || 'Full-screen matches')}</button></div><p class="lead">${t.resultsLead}</p>
       ${fcUsed ? `<p class="fc-rank-note">${t.fcRankNote}</p>` : ''}
       <ol class="results">${top.map((r, i) => {
         const d = r.d, e = r.e;
@@ -692,6 +836,107 @@
           <div class="res-actions"><button class="btn primary" data-plan="${d.id}">${t.planAI}</button><button class="btn ghost" data-guide>${t.talkGuide}</button></div>
         </li>`;
       }).join('')}</ol>`;
+  }
+
+  const matchesFs = $('#matchesFs');
+  const MATCH_MEDIA = window.TASF_MATCH_MEDIA || (() => ({ type: 'image', src: '../assets/img/matches/sunset-bay.jpg', credit: { en: '', es: '' } }));
+
+  function renderFullscreenMatches() {
+    if (!matchesFs) return;
+    const show = state.step === 4 && state.fsOpen;
+    matchesFs.hidden = !show;
+    document.body.classList.toggle('fs-matches-open', show);
+    if (!show) return;
+    const top = topMatches();
+    if (!top.length) { matchesFs.hidden = true; return; }
+    const idx = Math.max(0, Math.min(top.length - 1, state.fsIndex));
+    state.fsIndex = idx;
+    const L = state.level;
+
+    const slides = top.map((r, i) => {
+      const d = r.d, e = r.e;
+      const media = MATCH_MEDIA(d);
+      const wt = waterTempInfo(d.id);
+      const wg = (t.waterGear && t.waterGear[wt.key]) || { label: '', gear: '' };
+      const credit = (media.credit && (media.credit[state.lang] || media.credit.en)) || '';
+      const bg = media.type === 'video'
+        ? `<video class="fs-bg-media" autoplay muted loop playsinline webkit-playsinline poster="${esc(media.poster)}"><source src="${esc(media.src)}" type="video/mp4" /></video>`
+        : `<img class="fs-bg-media" src="${esc(media.src)}" alt="${esc(dname(d))}" />`;
+      const lf = P.levelFit(d, L);
+      const fit = lf ? `${lvlRange(d)} · ${{ heavy: t.rsTooHeavy, stretch: t.rsStretch, mellow: t.rsMellow, ok: t.rsLevel }[lf]}` : lvlRange(d);
+      return `<article class="fs-slide" data-fs-idx="${i}">
+        ${bg}
+        <div class="fs-scrim" aria-hidden="true"></div>
+        <div class="fs-content">
+          <div class="fs-badges">
+            <span class="fs-rank-pill">#${i + 1} · ${esc(t.fsMatchOf ? t.fsMatchOf(i + 1, top.length) : `#${i + 1}`)}</span>
+            <span class="pill r${e.rating}">${t.seasonLabel[e.rating]}</span>
+          </div>
+          <h2 class="fs-title">${esc(dname(d))}</h2>
+          <p class="fs-country">${esc(cname(d))}</p>
+          <ul class="fs-reasons">${e.reasons.slice(0, 3).map(c => `<li>${esc(reasonText(c))}</li>`).join('')}</ul>
+          <div class="fs-meta-grid">
+            <div class="fs-meta-box"><span>${t.bestMonths}</span><b>${e.bestMonths.map(m => t.months[m]).join(', ') || '—'}</b></div>
+            <div class="fs-meta-box"><span>${t.budgetBand}</span><b>${costText(e.cost)}</b></div>
+            <div class="fs-meta-box"><span>${t.flight}</span><b>${hoursText(e.cost)}</b></div>
+            <div class="fs-meta-box fs-meta-wt"><span class="fs-wt-ico">${waterGearSvg(wt.key)}</span><div><span>${wt.tempC}°C · ${esc(wg.label)}</span><b>${esc(wg.gear)}</b></div></div>
+          </div>
+          <div class="fs-fc-wrap">${forecastStrip(d.id, true)}</div>
+          <div class="fs-actions">
+            <button type="button" class="btn primary fs-cta" data-fs-plan="${d.id}">${t.planAI}</button>
+            <button type="button" class="btn fs-ghost" data-fs-spot="${d.id}">${esc(t.fsOpenSpot || 'Spot details')}</button>
+            <button type="button" class="btn fs-ghost" data-fs-guide>${t.talkGuide}</button>
+          </div>
+          ${credit ? `<div class="fs-credit">${esc(credit)}</div>` : ''}
+        </div>
+      </article>`;
+    }).join('');
+
+    matchesFs.innerHTML = `
+      <div class="fs-topbar">
+        <div class="fs-topbar-left">
+          <button type="button" class="fs-nav-btn" id="fsEditBtn">${esc(t.fsBack || '← Edit filters')}</button>
+          <button type="button" class="fs-nav-btn" id="fsMapBtn">${esc(t.fsMapView || 'Map view')}</button>
+        </div>
+        <div class="fs-pills" role="tablist">${top.map((r, i) => `<button type="button" class="fs-pill${i === idx ? ' on' : ''}" data-fs-go="${i}"><b>#${i + 1}</b> <span>${esc(dname(r.d).split('(')[0].trim())}</span></button>`).join('')}</div>
+        <div class="fs-arrows">
+          <button type="button" class="fs-arrow" id="fsPrev" aria-label="Previous" ${idx === 0 ? 'disabled' : ''}>←</button>
+          <button type="button" class="fs-arrow" id="fsNext" aria-label="Next" ${idx === top.length - 1 ? 'disabled' : ''}>→</button>
+        </div>
+      </div>
+      <div class="fs-track" id="fsTrack">${slides}</div>`;
+
+    const track = $('#fsTrack');
+    const scrollToIdx = (n, smooth = true) => {
+      state.fsIndex = Math.max(0, Math.min(top.length - 1, n));
+      const slide = track.children[state.fsIndex];
+      if (slide) slide.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', inline: 'start', block: 'nearest' });
+      matchesFs.querySelectorAll('.fs-pill').forEach((p, i) => p.classList.toggle('on', i === state.fsIndex));
+      const pr = $('#fsPrev'), nx = $('#fsNext');
+      if (pr) pr.disabled = state.fsIndex === 0;
+      if (nx) nx.disabled = state.fsIndex === top.length - 1;
+    };
+    scrollToIdx(idx, false);
+
+    $('#fsEditBtn').onclick = () => { state.fsOpen = false; go(3); };
+    $('#fsMapBtn').onclick = () => { state.fsOpen = false; renderFullscreenMatches(); setTimeout(() => fitResults(true), 80); };
+    $('#fsPrev').onclick = () => scrollToIdx(state.fsIndex - 1);
+    $('#fsNext').onclick = () => scrollToIdx(state.fsIndex + 1);
+    matchesFs.querySelectorAll('[data-fs-go]').forEach(b => b.onclick = () => scrollToIdx(+b.dataset.fsGo));
+    matchesFs.querySelectorAll('[data-fs-plan]').forEach(b => b.onclick = () => openPlan(b.dataset.fsPlan));
+    matchesFs.querySelectorAll('[data-fs-spot]').forEach(b => b.onclick = () => {
+      state.fsOpen = false; renderFullscreenMatches(); selectDest(b.dataset.fsSpot, { pan: 'focus', z: 6 });
+    });
+    matchesFs.querySelectorAll('[data-fs-guide]').forEach(b => b.onclick = () => toast(t.guideToast));
+    track.addEventListener('scroll', () => {
+      const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      if (i !== state.fsIndex && i >= 0 && i < top.length) {
+        state.fsIndex = i;
+        matchesFs.querySelectorAll('.fs-pill').forEach((p, k) => p.classList.toggle('on', k === i));
+        $('#fsPrev').disabled = i === 0;
+        $('#fsNext').disabled = i === top.length - 1;
+      }
+    }, { passive: true });
   }
 
   function bindStep() {
@@ -724,8 +969,7 @@
       update();
     };
     body.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { state.budget = +b.dataset.tier; renderAll(); });
-    const wq = $('#waveQ');
-    if (wq) { wq.oninput = () => { state.waveQuery = wq.value; renderWaveLists(); }; renderWaveLists(); }
+    const rfs = $('#reopenFsBtn'); if (rfs) rfs.onclick = () => { state.fsOpen = true; renderFullscreenMatches(); };
     body.querySelectorAll('[data-res]').forEach(li => li.onclick = e => { if (e.target.closest('button, a')) return; selectDest(li.dataset.res, { pan: 'focus', z: 7 }); if (window.innerWidth <= 900) window.scrollTo({ top: 0, behavior: 'smooth' }); });
     body.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => openPlan(b.dataset.plan));
     body.querySelectorAll('[data-sib]').forEach(b => b.onclick = e => { e.stopPropagation(); selectDest(b.dataset.sib, { pan: 'focus', z: 8 }); if (window.innerWidth <= 900) window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -733,7 +977,7 @@
   }
 
   $('#nextBtn').onclick = () => {
-    if (state.step === 5) {
+    if (state.step === 4) {
       Object.assign(state, { step: 0, maxStep: 0, level: null, tripType: null, budgetSet: false, waves: [], waveQuery: '', selected: null, dateMode: 'flexible', anyTime: true, months: [], duration: 7, durationTouched: false });
       card.hidden = true; mapWrap.classList.remove('card-open'); resetView(true); renderAll(); return;
     }
@@ -856,6 +1100,7 @@
     document.documentElement.lang = l;
     document.querySelectorAll('[data-i18n]').forEach(n => { const v = t[n.dataset.i18n]; if (typeof v === 'string') n.textContent = v; });
     document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('active', b.dataset.lang === l));
+    buildCountryLabels();
     setLegend(!legend.classList.contains('collapsed'));
     renderAll();
     if (plan && !modal.hidden) openPlan(plan.id);
@@ -892,7 +1137,7 @@
   new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => {
     const sz = mapWrap.clientWidth + 'x' + mapWrap.clientHeight; if (sz === lastSz) return; lastSz = sz;
     map.invalidateSize({ animate: false }); updateSize();
-    if (state.step === 5) fitResults(false); else applyView();
+    if (state.step === 4) fitResults(false); else applyView();
   }, 120); }).observe(mapWrap);
   window.TASF_APP = { state, openPlan, plan: () => plan, evals: () => evals, ranking: () => ranking, top: () => topMatches(), go, forecast: () => FC, fcStatus, selectDest, setLang, fitResults, map, view: () => ({ k: map.getZoom(), center: map.getCenter(), W, H }), tiles: () => ({ ok: tileOk, err: tileErr, fallback: !!fallback }), markerPos: () => Object.fromEntries(Object.entries(markers).map(([k, g]) => [k, g.getBoundingClientRect()])) };
 })();

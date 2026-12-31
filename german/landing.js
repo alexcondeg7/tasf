@@ -12,7 +12,7 @@
   const L = {
     en: {
       brandSub: 'Travel and Surf', navConcept: 'Concept', navHow: 'How it works', navLevels: 'Levels', navTrips: 'Trips', navDest: 'Destinations', navContact: 'Contact',
-      ctaPlan: 'Plan your trip', ctaHow: 'How it works', ctaTry: 'Try the planner', ctaMap: 'See them all on the map',
+      ctaPlan: 'Plan your trip', ctaFilm: '▶ Watch the 4-min film', ctaHow: 'How it works', filmTitle: 'TAsF · Travel and Surf — Full Film (4 min 23 s)', filmCredit: 'Real surf & destination footage: Mixkit Free License · Personal opening scenes: AI-generated for TAsF.', ctaTry: 'Try the planner', ctaMap: 'See them all on the map',
       heroEyebrow: 'Travel and surf', heroTitle: 'Surf the world',
       heroSub: 'Surf trips organised in person by surfers, plus an AI planner that matches the waves to your dates, your level and your budget.',
       signupTitle: 'Sign up to stay informed', signupLabel: 'Email', signupPh: 'your@email.com', signupBtn: 'Keep me posted',
@@ -20,8 +20,8 @@
       signupDone: 'Thanks! This is a prototype, so your email was not sent or saved anywhere. Sign-ups open soon.',
       conceptEyebrow: 'The concept', conceptTitle: 'Two ways to get to your next wave',
       c1Title: 'Organised in person', c1Text: 'Tell a TAsF surf guide what you want and we organise the trip with you: destination, dates, flights, where to stay, boards, coaching and the plan for flat days.',
-      c2Title: 'Planned with AI', c2Text: 'Answer a few questions and the world map lights up with the places that work for you. You get a top 5, a 7-day surf forecast, a sample itinerary and ready-made flight and stay searches.',
-      howEyebrow: 'How the planner works', howTitle: 'Six questions, one map',
+      c2Title: 'Planned with AI', c2Text: 'Answer a few questions and the world map lights up with the places that work for you. You get a top 5, a 5-day surf forecast, a sample itinerary and ready-made flight and stay searches.',
+      howEyebrow: 'How the planner works', howTitle: 'Five questions, one map',
       how: [
         ['The map', 'A world map of surf destinations, coloured by season: dark green for peak season, light green for shoulder season, yellow for surfable and grey when it does not fit.'],
         ['Dates', 'Fixed dates or flexible months, plus how many days you have. The map recolours straight away.'],
@@ -30,7 +30,7 @@
         ['Budget', 'Your budget per person for the whole trip. Places likely to go over it move down the list.'],
         ['Waves', 'Optional: pick famous waves you want to surf and we put the places that have them first.']
       ],
-      howEnd: 'Then you get your top 5 with the reasons, best months, a 7-day forecast and a “Plan my trip” button with a sample itinerary and prefilled flight and stay searches.',
+      howEnd: 'Then you get your top 5 with the reasons, best months, a 5-day forecast and a “Plan my trip” button with a sample itinerary and prefilled flight and stay searches.',
       levelsEyebrow: 'Surf levels', levelsTitle: 'From your first wave to competition',
       levelsLead: 'TAsF uses its own 8-step scale. Pick the one that sounds like you and the map greys out spots that are too heavy and marks down the ones that would feel too easy.',
       groups: { A: 'Starting out', B: 'Building up', C: 'Advanced', D: 'Expert' },
@@ -53,7 +53,7 @@
     },
     es: {
       brandSub: 'Travel and Surf', navConcept: 'Concepto', navHow: 'Cómo funciona', navLevels: 'Niveles', navTrips: 'Viajes', navDest: 'Destinos', navContact: 'Contacto',
-      ctaPlan: 'Planifica tu viaje', ctaHow: 'Cómo funciona', ctaTry: 'Probar el planificador', ctaMap: 'Verlos todos en el mapa',
+      ctaPlan: 'Planifica tu viaje', ctaFilm: '▶ Ver el vídeo (4 min)', ctaHow: 'Cómo funciona', filmTitle: 'TAsF · Travel and Surf — Vídeo completo (4 min 23 s)', filmCredit: 'Imágenes reales de surf y destinos: Mixkit Free License · Escenas personales de apertura: IA para TAsF.', ctaTry: 'Probar el planificador', ctaMap: 'Verlos todos en el mapa',
       heroEyebrow: 'Travel and surf', heroTitle: 'Surfea el mundo',
       heroSub: 'Viajes de surf organizados en persona por surfistas, y un planificador con IA que encaja las olas con tus fechas, tu nivel y tu presupuesto.',
       signupTitle: 'Apúntate para estar al día', signupLabel: 'Email', signupPh: 'tu@email.com', signupBtn: 'Avísame',
@@ -61,8 +61,8 @@
       signupDone: '¡Gracias! Esto es un prototipo, así que tu email no se ha enviado ni guardado. Pronto abriremos las inscripciones.',
       conceptEyebrow: 'El concepto', conceptTitle: 'Dos formas de llegar a tu próxima ola',
       c1Title: 'Organizado en persona', c1Text: 'Cuéntale a un guía de surf de TAsF lo que buscas y organizamos el viaje contigo: destino, fechas, vuelos, alojamiento, tablas, clases y el plan para los días sin olas.',
-      c2Title: 'Planificado con IA', c2Text: 'Responde unas preguntas y el mapa del mundo se ilumina con los sitios que te encajan. Tienes un top 5, la previsión de surf a 7 días, un itinerario de ejemplo y búsquedas de vuelos y alojamiento ya preparadas.',
-      howEyebrow: 'Cómo funciona el planificador', howTitle: 'Seis preguntas, un mapa',
+      c2Title: 'Planificado con IA', c2Text: 'Responde unas preguntas y el mapa del mundo se ilumina con los sitios que te encajan. Tienes un top 5, la previsión de surf a 5 días, un itinerario de ejemplo y búsquedas de vuelos y alojamiento ya preparadas.',
+      howEyebrow: 'Cómo funciona el planificador', howTitle: 'Cinco preguntas, un mapa',
       how: [
         ['El mapa', 'Un mapa del mundo con destinos de surf coloreados por temporada: verde oscuro en temporada alta, verde claro en temporada media, amarillo si es surfeable y gris si no encaja.'],
         ['Fechas', 'Fechas fijas o meses flexibles, y cuántos días tienes. El mapa cambia de color al momento.'],
@@ -187,6 +187,28 @@
     }
     syncHeroStory();
   }
+
+  /* Full 4-min film modal */
+  const filmModal = $('#filmModal'), fullFilm = $('#fullFilmVideo');
+  const openFilm = () => {
+    if (!filmModal || !fullFilm) return;
+    filmModal.hidden = false;
+    if (heroVideo && !heroVideo.paused) heroVideo.pause();
+    fullFilm.play().catch(() => {});
+  };
+  const closeFilm = () => {
+    if (!filmModal || !fullFilm) return;
+    fullFilm.pause();
+    filmModal.hidden = true;
+    if (heroVideo && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      heroVideo.play().catch(() => {});
+    }
+  };
+  const openFilmBtn = $('#openFilmBtn'), closeFilmBtn = $('#closeFilmBtn');
+  if (openFilmBtn) openFilmBtn.onclick = openFilm;
+  if (closeFilmBtn) closeFilmBtn.onclick = closeFilm;
+  if (filmModal) filmModal.addEventListener('click', e => { if (e.target === filmModal) closeFilm(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && filmModal && !filmModal.hidden) closeFilm(); });
 
   render();
   syncHeroStory();
